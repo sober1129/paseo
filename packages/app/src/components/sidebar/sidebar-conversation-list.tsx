@@ -10,14 +10,14 @@ import { AdaptiveRenameModal } from "@/components/rename-modal";
 import { Button } from "@/components/ui/button";
 import { useHosts, useHostRuntimeClient } from "@/runtime/host-runtime";
 import { useCallback, useMemo, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, Text, View, type GestureResponderEvent } from "react-native";
 import { Pencil, X } from "lucide-react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
 import { useWorkspaceLayoutStore, collectAllTabs } from "@/stores/workspace-layout-store";
 import { conversationTarget } from "@/stores/conversation-layout";
 import { density } from "@/styles/density";
-import { isNative } from "@/constants/platform";
+import { isNative, isWeb } from "@/constants/platform";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { useSessionStore } from "@/stores/session-store";
 
@@ -176,24 +176,39 @@ function ConversationRow({
   const enter = useCallback(() => setHovered(true), []);
   const leave = useCallback(() => setHovered(false), []);
   const state = useMemo(() => ({ selected }), [selected]);
-  const open = useCallback(() => {
-    if (standalone && agentId) {
+  const open = useCallback(
+    (event: GestureResponderEvent) => {
+      if (
+        isWeb &&
+        client &&
+        agentId &&
+        "detail" in event.nativeEvent &&
+        event.nativeEvent.detail === 2
+      ) {
+        showRename();
+        return;
+      }
+      if (standalone && agentId) {
+        onOpenWorkspace();
+        navigateToAgent({ serverId, workspaceId: agentWorkspaceId ?? workspaceId, agentId });
+        return;
+      }
+      useWorkspaceLayoutStore.getState().selectConversation(workspaceKey, id);
       onOpenWorkspace();
-      navigateToAgent({ serverId, workspaceId: agentWorkspaceId ?? workspaceId, agentId });
-      return;
-    }
-    useWorkspaceLayoutStore.getState().selectConversation(workspaceKey, id);
-    onOpenWorkspace();
-  }, [
-    standalone,
-    agentId,
-    serverId,
-    workspaceId,
-    workspaceKey,
-    id,
-    onOpenWorkspace,
-    agentWorkspaceId,
-  ]);
+    },
+    [
+      client,
+      showRename,
+      standalone,
+      agentId,
+      serverId,
+      workspaceId,
+      workspaceKey,
+      id,
+      onOpenWorkspace,
+      agentWorkspaceId,
+    ],
+  );
   const { t } = useTranslation();
   const close = useCallback(async () => {
     if (!ownerClient || closing) return;
