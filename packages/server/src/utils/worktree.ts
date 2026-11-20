@@ -187,7 +187,7 @@ export type WorktreeSource =
   | { kind: "branch-off"; baseBranch: string; branchName: string }
   | { kind: "checkout-branch"; branchName: string }
   | { kind: "restore"; branchName: string; baseRef: string | null }
-  | { kind: "restore-from-base"; baseRef: string; branchName: string }
+  | { kind: "restore-from-base"; baseRef: string; branchName: string; savedCommit?: string }
   | {
       kind: "checkout-change-request";
       forge: string;
@@ -1076,6 +1076,32 @@ export interface DeletePaseoWorktreeOptions {
   worktreesBaseRoot?: string;
 }
 
+export async function readWorktreeHead(worktreePath: string): Promise<string | null> {
+  if (!(await pathExists(join(worktreePath, ".git")))) return null;
+  try {
+    const { stdout } = await runGitCommand(["rev-parse", "--verify", "HEAD^{commit}"], {
+      cwd: worktreePath,
+    });
+    return stdout.trim();
+  } catch {
+    return null;
+  }
+}
+
+export async function readWorktreeHeadReference(worktreePath: string): Promise<string | null> {
+  if (!(await pathExists(join(worktreePath, ".git")))) return null;
+  try {
+    const result = await runGitCommand(["symbolic-ref", "--quiet", "HEAD"], {
+      cwd: worktreePath,
+      acceptExitCodes: [0, 1],
+    });
+    if (result.exitCode === 0) return result.stdout.trim();
+    return readWorktreeHead(worktreePath);
+  } catch {
+    return null;
+  }
+}
+
 export async function deletePaseoWorktree({
   cwd,
   worktreePath,
@@ -1123,6 +1149,12 @@ export async function deletePaseoWorktree({
       await runWorktreeTeardownCommands({
         worktreePath: resolvedWorktree,
         teardownCwd,
+      });
+    }
+    const commit = await readWorktreeHead(resolvedWorktree);
+    if (commit) {
+      await runGitCommand(["update-ref", `refs/paseo/kept-commits/${commit}`, commit], {
+        cwd: resolvedWorktree,
       });
     }
   }
@@ -1351,7 +1383,7 @@ async function resolveRestoredWorktreeFromBasePlan(
     branchName,
     metadataBaseRefName: normalizeRequiredBaseBranch(source.baseRef),
     metadataBaseRef: baseRef,
-    addArguments: ["-b", branchName, "--no-track", baseRef],
+    addArguments: ["-b", branchName, "--no-track", source.savedCommit ?? baseRef],
   };
 }
 

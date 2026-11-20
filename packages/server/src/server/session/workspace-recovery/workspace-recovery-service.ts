@@ -151,13 +151,17 @@ export function createWorkspaceRecoveryService(deps: {
     workspace: PersistedWorkspaceRecord,
     sourceRepoRoot: string,
   ): Promise<void> {
-    const source: WorktreeSource = workspace.branch
-      ? { kind: "restore", branchName: workspace.branch, baseRef: workspace.baseBranch }
-      : {
-          kind: "restore-from-base",
-          branchName: `restored/${randomUUID().slice(0, 8)}`,
-          baseRef: await resolveRecoveryBase(sourceRepoRoot, workspace.baseBranch),
-        };
+    const checkout = parseWorkspaceHead(workspace);
+    const savedCommit = checkout.kind === "commit" ? checkout.commit : undefined;
+    const source: WorktreeSource =
+      checkout.kind === "branch"
+        ? { kind: "restore", branchName: checkout.branch, baseRef: workspace.baseBranch }
+        : {
+            kind: "restore-from-base",
+            branchName: `restored/${randomUUID().slice(0, 8)}`,
+            baseRef: await resolveRecoveryBase(sourceRepoRoot, workspace.baseBranch, savedCommit),
+            savedCommit,
+          };
 
     try {
       await runGitCommand(["worktree", "prune"], { cwd: sourceRepoRoot, timeout: 30_000 });
@@ -228,7 +232,11 @@ export function createWorkspaceRecoveryService(deps: {
   return { inspect, restore };
 }
 
-async function resolveRecoveryBase(repoRoot: string, recordedBase: string | null): Promise<string> {
+async function resolveRecoveryBase(
+  repoRoot: string,
+  recordedBase: string | null,
+  savedCommit?: string,
+): Promise<string> {
   if (recordedBase) {
     try {
       await runGitCommand(["rev-parse", "--verify", `${recordedBase}^{commit}`], { cwd: repoRoot });
@@ -237,15 +245,29 @@ async function resolveRecoveryBase(repoRoot: string, recordedBase: string | null
       // The saved base was removed; use the repository default for continued work.
     }
   }
-  const defaultBranch = await resolveRepositoryDefaultBranch(repoRoot);
-  if (!defaultBranch) {
+  const fallback = (await resolveRepositoryDefaultBranch(repoRoot)) ?? savedCommit;
+  if (!fallback) {
     throw new WorktreeRequestError({
       code: "unknown",
       message:
         "The saved base is unavailable and the repository has no default branch to restore from.",
     });
   }
-  return defaultBranch;
+  return fallback;
+}
+
+function parseWorkspaceHead(
+  workspace: PersistedWorkspaceRecord,
+): { kind: "branch"; branch: string } | { kind: "commit"; commit: string } | { kind: "missing" } {
+  if (workspace.head) {
+    const prefix = "refs/heads/";
+    if (workspace.head.startsWith(prefix))
+      return { kind: "branch", branch: workspace.head.slice(prefix.length) };
+    if (/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(workspace.head))
+      return { kind: "commit", commit: workspace.head };
+    throw new Error("The archived worktree HEAD is invalid.");
+  }
+  return workspace.branch ? { kind: "branch", branch: workspace.branch } : { kind: "missing" };
 }
 
 function createRecoveryPlan(
@@ -253,11 +275,12 @@ function createRecoveryPlan(
     | { action: "unarchive"; workspace: PersistedWorkspaceRecord }
     | { action: "restore"; workspace: PersistedWorkspaceRecord; sourceRepoRoot: string },
 ): RecoveryPlan {
+  const checkout = parseWorkspaceHead(input.workspace);
   const state = {
     kind: "recoverable" as const,
     workspaceId: input.workspace.workspaceId,
     workspaceName: resolveWorkspaceDisplayName(input.workspace),
-    branch: input.workspace.branch,
+    branch: checkout.kind === "branch" ? checkout.branch : null,
   };
   if (input.action === "restore") {
     return {
