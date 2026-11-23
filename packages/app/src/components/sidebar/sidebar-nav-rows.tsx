@@ -242,23 +242,15 @@ function SidebarNavItem({
   );
 }
 
-export function SidebarFooterNavigation({ onBeforeNavigate }: SidebarNavRowProps) {
-  const { items } = useSidebarNavItems("header");
-  const visibleItems = items.filter((item) => item.visible && item.kind === "builtin");
-  if (!visibleItems.length) return null;
-  return (
-    <View style={styles.footerNavigation} testID="sidebar-footer-navigation">
-      {visibleItems.map((item) => {
-        if (item.kind !== "builtin") return null;
-        const Row = BUILTIN_ROWS[item.id];
-        return <Row key={item.key} footerIcon onBeforeNavigate={onBeforeNavigate} />;
-      })}
-    </View>
-  );
+export function SidebarFooterNavigationItem({
+  id,
+  onBeforeNavigate,
+}: SidebarNavRowProps & { id: BuiltinSidebarNavId }) {
+  const Row = BUILTIN_ROWS[id];
+  return <Row footerIcon onBeforeNavigate={onBeforeNavigate} />;
 }
 
 const styles = StyleSheet.create((theme) => ({
-  footerNavigation: { flexDirection: "row", alignItems: "center" },
   footerItem: { width: density.iconButton, height: density.iconButton },
   footerButton: {
     width: density.iconButton,

@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { router, useLocalSearchParams } from "expo-router";
 import type { PluginScreenParams, PluginScreenProps } from "@getpaseo/plugin/client";
 import type { PluginTheme } from "@getpaseo/plugin";
@@ -122,6 +123,7 @@ function PluginHostFilter({
 }
 
 export function PluginSurfaceScreen() {
+  const { t } = useTranslation();
   const routeParams = useLocalSearchParams<{
     serverId?: string | string[];
     pluginId?: string | string[];
@@ -200,7 +202,7 @@ export function PluginSurfaceScreen() {
       <>
         {hostFilter}
         <HeaderToggleButton
-          accessibilityLabel="Close plugin"
+          accessibilityLabel={t("pluginCopy.close")}
           onPress={close}
           testID="plugin-surface-close"
           tooltipKeys={EMPTY_SHORTCUT_KEYS}
@@ -211,7 +213,7 @@ export function PluginSurfaceScreen() {
         </HeaderToggleButton>
       </>
     ),
-    [close, hostFilter],
+    [t, close, hostFilter],
   );
 
   return (
@@ -245,7 +247,7 @@ export function PluginSurfaceScreen() {
           </SurfaceErrorBoundary>
         ) : (
           <Text style={styles.errorText}>
-            {plugin && surface ? "Plugin host is offline." : "This plugin surface is unavailable."}
+            {plugin && surface ? t("pluginCopy.offline") : t("pluginCopy.surfaceUnavailable")}
           </Text>
         )}
       </View>

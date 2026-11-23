@@ -87,6 +87,12 @@ export function useActiveWorkspaceSelection(): ActiveWorkspaceSelection | null {
   return selection;
 }
 
+export function useCurrentWorkspaceServerId(): string | null {
+  const routeServerId = useActiveWorkspaceSelection()?.serverId;
+  const getServerId = () => routeServerId ?? getLastWorkspaceSelection()?.serverId ?? null;
+  return useSyncExternalStore(lastWorkspaceSelectionStore.subscribe, getServerId, getServerId);
+}
+
 export function useLastWorkspaceSelection(): ActiveWorkspaceSelection | null {
   return useSyncExternalStore(
     lastWorkspaceSelectionStore.subscribe,

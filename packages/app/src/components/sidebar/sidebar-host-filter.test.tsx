@@ -15,8 +15,7 @@ vi.mock("@/runtime/host-runtime", () => ({
   ],
 }));
 vi.mock("@/stores/navigation-active-workspace-store", () => ({
-  useActiveWorkspaceSelection: () => ({ serverId: "190", workspaceId: "existing-workspace" }),
-  useLastWorkspaceSelection: () => null,
+  useCurrentWorkspaceServerId: () => "190",
 }));
 vi.mock("react-native-unistyles", () => ({
   StyleSheet: {

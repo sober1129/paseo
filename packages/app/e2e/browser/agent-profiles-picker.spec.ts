@@ -6,7 +6,6 @@ import {
   expectAgentProfilesEmptyPrompt,
   expectProfileEditTooltip,
   expectComposerMode,
-  expectCreateProfileFromModelRow,
   expectComposerModel,
   expectModelRowProfileActionBesideRow,
   expectModelRowSelected,
@@ -119,7 +118,7 @@ test.describe("Agent profiles in the model picker", () => {
     }
   });
 
-  test("a model row and its create-profile action are separate buttons", async ({ page }) => {
+  test("an unprofiled model can be selected directly without a create shortcut", async ({ page }) => {
     const seed = await seedAgentProfiles([]);
     const workspace = await seedMockAgentWorkspace({
       repoPrefix: "agent-profiles-row-action-",
@@ -138,9 +137,7 @@ test.describe("Agent profiles in the model picker", () => {
       await expectComposerVisible(page);
       await openModelPicker(page);
       await expectModelRowProfileActionBesideRow(page, oneMinute);
-      await expectCreateProfileFromModelRow(page, oneMinute);
-      await expectComposerModel(page, "Ten second stream");
-      await openModelPicker(page);
+      await expect(page.getByTestId("model-create-profile-mock-one-minute-stream")).toHaveCount(0);
       await selectModelRow(page, oneMinute);
       await expectComposerModel(page, oneMinute.modelLabel);
     } finally {

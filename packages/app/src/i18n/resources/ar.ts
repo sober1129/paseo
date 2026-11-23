@@ -2,6 +2,19 @@ import { en, type TranslationResources } from "./en";
 import { pluginSettings } from "./plugin-settings";
 
 export const ar: TranslationResources = {
+  schedules: en.schedules,
+  scheduleCadence: en.scheduleCadence,
+  sidebarCopy: en.sidebarCopy,
+  hostPicker: en.hostPicker,
+  sessionsPage: en.sessionsPage,
+  workspaceCopy: en.workspaceCopy,
+  hostSettingsCopy: en.hostSettingsCopy,
+  diagnosticCopy: en.diagnosticCopy,
+  pluginCopy: en.pluginCopy,
+  conversationCopy: en.conversationCopy,
+  addProject: en.addProject,
+  timeCopy: en.timeCopy,
+  scheduleBinding: en.scheduleBinding,
   sharedHostSettings: en.sharedHostSettings,
   homeOverview: en.homeOverview,
   executionDiagnostics: en.executionDiagnostics,
@@ -214,6 +227,7 @@ export const ar: TranslationResources = {
       select: "حدد مزود الوكيل",
     },
     thinking: {
+      levels: en.agentControls.thinking.levels,
       title: "التفكير",
       unknown: "مجهول",
       extraHigh: "ارتفاع إضافي",
@@ -223,13 +237,34 @@ export const ar: TranslationResources = {
     model: {
       unknown: "نموذج غير معروف",
     },
+    goal: {
+      title: "الهدف",
+      objective: "وصف الهدف",
+      placeholder: "صف الهدف الذي تريد تحقيقه",
+      set: "تعيين الهدف",
+      pause: "إيقاف مؤقت",
+      resume: "استئناف",
+      clear: "مسح الهدف",
+      reserved: "أدخل هدفًا وليس أمر تحكم.",
+      resultHint: "تظهر نتائج الأوامر في المحادثة.",
+    },
     features: {
+      normalSpeedHint: "السرعة الافتراضية",
+      fastSpeedHint: "استجابات أسرع وقد تستهلك حصة أكبر.",
+      ultrafastSpeedHint: "أسرع استجابات متاحة للمهام الحساسة لزمن الاستجابة.",
+      speed: "السرعة",
+      normalSpeed: "عادي",
+      fastSpeed: "سريع",
+      ultrafastSpeed: "فائق السرعة",
+      selectSpeed: "اختيار السرعة",
+      togglePlan: "تبديل وضع التخطيط",
       title: "سمات",
       open: "ميزات الوكيل المفتوح",
       on: "على",
       off: "عن",
     },
     mode: {
+      codexLabels: en.agentControls.mode.codexLabels,
       title: "وضع",
       searchPlaceholder: "أوضاع البحث...",
       selectWithValue: "حدد وضع الوكيل ({{value}})",
@@ -1261,6 +1296,7 @@ export const ar: TranslationResources = {
       openProjectSettings: "افتح إعدادات المشروع",
     },
     project: {
+      chatCount: "المحادثات: {{count}}",
       actions: {
         menu: "إجراءات المشروع",
         openSettings: "افتح إعدادات المشروع",
@@ -1648,6 +1684,7 @@ export const ar: TranslationResources = {
     },
   },
   modelSelector: {
+    detailsFor: en.modelSelector.detailsFor,
     title: "حدد المزود",
     selectModel: "حدد النموذج",
     selectedModel: "اختر الموديل ({{model}})",

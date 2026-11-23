@@ -5,7 +5,8 @@ import type { TFunction } from "i18next";
 import {
   ArrowDown,
   ArrowUp,
-  Blocks,
+  FolderPlus,
+  Server,
   CalendarClock,
   Gauge,
   History,
@@ -19,15 +20,13 @@ import { Shortcut } from "@/components/ui/shortcut";
 import { Switch } from "@/components/ui/switch";
 import { useShortcutKeys } from "@/hooks/use-shortcut-keys";
 import { SettingsSection } from "@/components/settings/headings/settings-section";
+import { builtinSidebarNavShortcutAction } from "@/sidebar-nav/model";
 import {
-  builtinSidebarNavLabelKey,
-  builtinSidebarNavShortcutAction,
-  type BuiltinSidebarItemId,
-  type SidebarNavItem,
-  type SidebarSection,
-} from "@/sidebar-nav/model";
-import { resolvePluginIcon } from "@/plugins/icons";
-import { useSidebarNavItems } from "@/sidebar-nav/use-sidebar-nav-items";
+  bottomMenuLabelKey,
+  type BottomMenuId,
+  type BottomMenuItem,
+} from "@/sidebar-nav/bottom-menu";
+import { useBottomMenu } from "@/sidebar-nav/use-bottom-menu";
 import { settingsStyles } from "@/styles/settings";
 import { ICON_SIZE, type Theme } from "@/styles/theme";
 
@@ -39,16 +38,15 @@ const ThemedArrowDown = withUnistyles(ArrowDown);
 const moveUpIcon = <ThemedArrowUp size={ICON_SIZE.sm} uniProps={mutedColorMapping} />;
 const moveDownIcon = <ThemedArrowDown size={ICON_SIZE.sm} uniProps={mutedColorMapping} />;
 
-const BUILTIN_ICONS: Record<BuiltinSidebarItemId, LucideIcon> = {
+const BUILTIN_ICONS: Record<BottomMenuId, LucideIcon> = {
   "new-workspace": Plus,
   history: History,
   search: Search,
   schedules: CalendarClock,
   usage: Gauge,
+  "add-project": FolderPlus,
+  hosts: Server,
 };
-
-/** Plugin items register no icon, so they share this one; a legacy `addSidebarItem` keeps its own. */
-const PLUGIN_ICON = Blocks;
 
 function NavIcon({ Icon, color = "" }: { Icon: LucideIcon; color?: string }) {
   return <Icon size={ICON_SIZE.md} color={color} />;
@@ -56,25 +54,21 @@ function NavIcon({ Icon, color = "" }: { Icon: LucideIcon; color?: string }) {
 
 const ThemedNavIcon = withUnistyles(NavIcon);
 
-function navItemIcon(item: SidebarNavItem): LucideIcon {
-  if (item.kind === "builtin") return BUILTIN_ICONS[item.id];
-  return item.group.kind === "legacy" ? resolvePluginIcon(item.group.icon) : PLUGIN_ICON;
-}
-
-function navItemLabel(t: TFunction, item: SidebarNavItem): string {
-  return item.kind === "builtin" ? t(builtinSidebarNavLabelKey(item.id)) : item.group.title;
+function navItemLabel(t: TFunction, item: BottomMenuItem): string {
+  return t(bottomMenuLabelKey(item.key));
 }
 
 /** Own component so the row can stay hook-free about which items have a shortcut. */
-function NavItemShortcut({ item }: { item: SidebarNavItem }): ReactElement | null {
-  const chord = useShortcutKeys(
-    item.kind === "builtin" ? builtinSidebarNavShortcutAction(item.id) : null,
-  );
+function NavItemShortcut({ item }: { item: BottomMenuItem }): ReactElement | null {
+  let action: string | null = null;
+  if (item.key === "add-project") action = "new-agent";
+  else if (item.key !== "hosts") action = builtinSidebarNavShortcutAction(item.key);
+  const chord = useShortcutKeys(action);
   return chord ? <Shortcut chord={chord} /> : null;
 }
 
 interface SidebarNavRowProps {
-  item: SidebarNavItem;
+  item: BottomMenuItem;
   isFirst: boolean;
   isLast: boolean;
   onMove: (key: string, direction: "up" | "down") => void;
@@ -106,7 +100,7 @@ function SidebarNavRow({
   return (
     <View style={rowStyle} testID={`sidebar-nav-item-${item.key}`}>
       <View style={styles.rowMain}>
-        <ThemedNavIcon Icon={navItemIcon(item)} uniProps={mutedColorMapping} />
+        <ThemedNavIcon Icon={BUILTIN_ICONS[item.key]} uniProps={mutedColorMapping} />
         <Text style={settingsStyles.rowTitle} numberOfLines={1}>
           {label}
         </Text>
@@ -142,26 +136,15 @@ function SidebarNavRow({
   );
 }
 
-const SECTION_COPY = {
-  header: {
-    title: "settings.appearance.sidebar.header.title",
-    info: "settings.appearance.sidebar.header.description",
-  },
-  footer: {
-    title: "settings.appearance.sidebar.footer.title",
-    info: "settings.appearance.sidebar.footer.description",
-  },
-} as const satisfies Record<SidebarSection, { title: string; info: string }>;
-
-function SidebarItemsCard({ section }: { section: SidebarSection }): ReactElement {
+export function SidebarNavSection(): ReactElement {
   const { t } = useTranslation();
-  const { items, setVisible, move } = useSidebarNavItems(section);
+  const { items, setVisible, move } = useBottomMenu();
 
   return (
     <SettingsSection
-      title={t(SECTION_COPY[section].title)}
-      info={t(SECTION_COPY[section].info)}
-      testID={`sidebar-nav-section-${section}`}
+      title={t("settings.appearance.sidebar.header.title")}
+      info={t("settings.appearance.sidebar.header.description")}
+      testID="sidebar-nav-section-bottom"
     >
       <View style={settingsStyles.card}>
         {items.map((item, index) => (
@@ -176,16 +159,6 @@ function SidebarItemsCard({ section }: { section: SidebarSection }): ReactElemen
         ))}
       </View>
     </SettingsSection>
-  );
-}
-
-/** Settings > Sidebar: one card per section. The footer's bottom line is fixed and not listed. */
-export function SidebarNavSection(): ReactElement {
-  return (
-    <>
-      <SidebarItemsCard section="header" />
-      <SidebarItemsCard section="footer" />
-    </>
   );
 }
 

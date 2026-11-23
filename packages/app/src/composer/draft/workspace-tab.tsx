@@ -1,3 +1,4 @@
+import { i18n } from "@/i18n/i18next";
 import { useWorkspaceLayoutStore, collectAllTabs } from "@/stores/workspace-layout-store";
 import { activeConversation } from "@/stores/conversation-layout";
 import { useCallback, useEffect, useMemo, useRef } from "react";
@@ -122,7 +123,10 @@ function resolveDraftModeId(input: {
 function teamDraftTitle(role: "captain" | "member" | null, provider: string | null | undefined) {
   // Captain is a team role; allow the server to derive the conversation title.
   if (role === "captain") return undefined;
-  if (role === "member") return (provider ?? "Agent").replace(/^./, (c) => c.toUpperCase());
+  if (role === "member")
+    return (provider ?? i18n.t("workspace.tabs.fallback.agent")).replace(/^./, (c) =>
+      c.toUpperCase(),
+    );
   return undefined;
 }
 function optionalPrompt(text: string) {
@@ -255,7 +259,7 @@ function buildDraftAgentSnapshot(input: {
     pendingPermissions: [],
     persistence: null,
     runtimeInfo: { provider, sessionId: null, model, modeId },
-    title: "Agent",
+    title: i18n.t("workspace.tabs.fallback.agent"),
     cwd: workspaceDirectory,
     model,
     features: composerState.agentControls.features,

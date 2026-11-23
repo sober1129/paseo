@@ -54,6 +54,7 @@ export function ZoomableViewport({
   onPressOutsideContent,
   style,
   testID,
+  allowVerticalScroll = false,
   wheelActivation = "modifier",
 }: ZoomableViewportProps) {
   const canvasRef = useRef<HTMLDivElement | null>(null);
@@ -262,8 +263,8 @@ export function ZoomableViewport({
   const renderedCanvasStyle = useMemo<React.CSSProperties>(() => {
     let cursor: React.CSSProperties["cursor"] = "default";
     if (transform.scale > 1) cursor = isDragging ? "grabbing" : "grab";
-    return { ...canvasDomStyle, cursor };
-  }, [isDragging, transform.scale]);
+    return { ...canvasDomStyle, cursor, touchAction: allowVerticalScroll ? "pan-y" : "none" };
+  }, [allowVerticalScroll, isDragging, transform.scale]);
   const renderedContentStyle = useMemo<React.CSSProperties>(
     () => ({
       ...contentDomStyle,
@@ -333,7 +334,6 @@ const canvasDomStyle: React.CSSProperties = {
   alignItems: "center",
   justifyContent: "center",
   overflow: "hidden",
-  touchAction: "none",
   userSelect: "none",
 };
 const contentDomStyle: React.CSSProperties = {

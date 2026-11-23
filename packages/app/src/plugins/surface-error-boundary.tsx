@@ -1,3 +1,4 @@
+import { i18n } from "@/i18n/i18next";
 import React, { Component, type ErrorInfo, type ReactNode } from "react";
 import { Text } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
@@ -42,7 +43,11 @@ export class SurfaceErrorBoundary extends Component<
   render() {
     if (this.state.error) {
       if (this.props.renderError) return this.props.renderError(this.state.error);
-      return <Text style={styles.errorText}>Plugin failed: {this.state.error}</Text>;
+      return (
+        <Text style={styles.errorText}>
+          {i18n.t("pluginCopy.failed")} {this.state.error}
+        </Text>
+      );
     }
     return this.props.children;
   }

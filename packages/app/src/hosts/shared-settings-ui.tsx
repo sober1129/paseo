@@ -1,3 +1,4 @@
+import { useSessionColors } from "@/home-overview/session-colors";
 import { useFavorites } from "@/home-overview/favorites";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -17,7 +18,10 @@ export function SharedHostSettingsBootstrap() {
   useEffect(() => {
     if (!isWeb || !loaded || state.status !== "connected") return;
     const refresh = () => {
-      if (document.visibilityState === "visible") void useFavorites.getState().refresh();
+      if (document.visibilityState === "visible") {
+        void useFavorites.getState().refresh();
+        void useSessionColors.getState().refresh();
+      }
     };
     refresh();
     window.addEventListener("focus", refresh);

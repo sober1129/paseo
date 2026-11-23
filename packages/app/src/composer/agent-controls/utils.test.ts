@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { i18n } from "@/i18n/i18next";
 import {
   getFeatureHighlightColor,
   getFeatureTooltip,
   getAgentControlHintKey,
   isFeatureActive,
+  localizeAgentFeature,
   normalizeModelId,
   resolveAgentModelSelection,
 } from "./utils";
@@ -32,6 +34,54 @@ describe("feature metadata helpers", () => {
         label: "Custom",
       }),
     ).toBe("Custom");
+  });
+
+  it("translates built-in feature labels and preserves the option IDs and custom labels", () => {
+    const speed = {
+      type: "select" as const,
+      id: "service_tier",
+      label: "Speed",
+      tooltip: "Select speed",
+      value: "default",
+      options: [
+        { id: "default", label: "Normal", isDefault: true },
+        { id: "priority", label: "Fast" },
+        { id: "partner", label: "Partner" },
+      ],
+    };
+    const plan = {
+      type: "toggle" as const,
+      id: "plan_mode",
+      label: "Plan",
+      tooltip: "Toggle plan mode",
+      value: false,
+    };
+    const t = i18n.getFixedT("zh-CN");
+
+    expect(localizeAgentFeature(speed, t)).toEqual({
+      ...speed,
+      label: "速度",
+      tooltip: "选择速度",
+      options: [
+        { ...speed.options[0], label: "标准", description: "默认速度" },
+        { ...speed.options[1], label: "快速", description: "响应更快，用量可能增加。" },
+        speed.options[2],
+      ],
+    });
+    expect(localizeAgentFeature(plan, t)).toEqual({
+      ...plan,
+      label: "计划",
+      tooltip: "切换计划模式",
+    });
+    expect(localizeAgentFeature(speed, i18n.getFixedT("en"))).toEqual({
+      ...speed,
+      options: [
+        { ...speed.options[0], description: "Default speed" },
+        { ...speed.options[1], description: "Responds faster and may use more of your quota." },
+        speed.options[2],
+      ],
+    });
+    expect(localizeAgentFeature(plan, i18n.getFixedT("en"))).toEqual(plan);
   });
 
   it("maps feature highlight colors by feature id", () => {

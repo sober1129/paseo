@@ -2,6 +2,19 @@ import { en, type TranslationResources } from "./en";
 import { pluginSettings } from "./plugin-settings";
 
 export const ko: TranslationResources = {
+  schedules: en.schedules,
+  scheduleCadence: en.scheduleCadence,
+  sidebarCopy: en.sidebarCopy,
+  hostPicker: en.hostPicker,
+  sessionsPage: en.sessionsPage,
+  workspaceCopy: en.workspaceCopy,
+  hostSettingsCopy: en.hostSettingsCopy,
+  diagnosticCopy: en.diagnosticCopy,
+  pluginCopy: en.pluginCopy,
+  conversationCopy: en.conversationCopy,
+  addProject: en.addProject,
+  timeCopy: en.timeCopy,
+  scheduleBinding: en.scheduleBinding,
   sharedHostSettings: en.sharedHostSettings,
   homeOverview: en.homeOverview,
   executionDiagnostics: en.executionDiagnostics,
@@ -214,6 +227,7 @@ export const ko: TranslationResources = {
       select: "에이전트 프로바이더 선택",
     },
     thinking: {
+      levels: en.agentControls.thinking.levels,
       title: "사고",
       unknown: "알 수 없음",
       extraHigh: "매우 높음",
@@ -223,13 +237,34 @@ export const ko: TranslationResources = {
     model: {
       unknown: "알 수 없는 모델",
     },
+    goal: {
+      title: "목표",
+      objective: "목표 내용",
+      placeholder: "달성할 목표를 입력하세요",
+      set: "목표 설정",
+      pause: "일시 중지",
+      resume: "계속",
+      clear: "목표 지우기",
+      reserved: "명령어 대신 목표를 입력하세요.",
+      resultHint: "작업 결과는 대화에 표시됩니다.",
+    },
     features: {
+      normalSpeedHint: "기본 속도",
+      fastSpeedHint: "응답이 빨라지며 사용량이 늘어날 수 있습니다.",
+      ultrafastSpeedHint: "지연 시간에 민감한 작업을 위한 가장 빠른 응답입니다.",
+      speed: "속도",
+      normalSpeed: "표준",
+      fastSpeed: "빠름",
+      ultrafastSpeed: "초고속",
+      selectSpeed: "속도 선택",
+      togglePlan: "계획 모드 전환",
       title: "기능",
       open: "에이전트 기능 열기",
       on: "켜짐",
       off: "꺼짐",
     },
     mode: {
+      codexLabels: en.agentControls.mode.codexLabels,
       title: "모드",
       searchPlaceholder: "모드 검색...",
       selectWithValue: "에이전트 모드 선택 ({{value}})",
@@ -1268,6 +1303,7 @@ export const ko: TranslationResources = {
       openProjectSettings: "프로젝트 설정 열기",
     },
     project: {
+      chatCount: "대화 {{count}}개",
       actions: {
         menu: "프로젝트 작업",
         openSettings: "프로젝트 설정 열기",
@@ -1658,6 +1694,7 @@ export const ko: TranslationResources = {
     },
   },
   modelSelector: {
+    detailsFor: en.modelSelector.detailsFor,
     title: "프로바이더 선택",
     selectModel: "모델 선택",
     selectedModel: "모델 선택 ({{model}})",

@@ -6,15 +6,15 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import { useTranslation } from "react-i18next";
 import { Keyboard, ScrollView, Text, View, type PressableStateCallbackType } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
-import type { AgentProvider } from "@getpaseo/protocol/agent-types";
-import type { AgentProfilePicker, AgentProfileSeed } from "@/agent-profiles";
+import type { AgentFeature, AgentProvider } from "@getpaseo/protocol/agent-types";
+import type { AgentProfilePicker } from "@/agent-profiles";
 import { AdaptiveModalSheet } from "@/components/adaptive-modal-sheet";
 import { ComboboxTrigger } from "@/components/ui/combobox-trigger";
 import { useProviderIcon } from "@/components/provider-icons";
 import { ModelBrowser, useModelBrowser } from "@/components/model-browser";
 import { resolveModelBrowserScrolling } from "@/components/model-browser-view";
 import { AgentControlTrigger } from "@/composer/agent-controls/control";
-import { ComposerToolbarGlyph } from "@/composer/agent-controls/glyph";
+import { ComposerSpeedGlyph, ComposerToolbarGlyph } from "@/composer/agent-controls/glyph";
 import { resolveModelSheetOpening } from "@/composer/agent-controls/model-sheet-flow";
 import type { ProviderSelectorProvider } from "@/provider-selection/provider-selection";
 import { useIsCompactFormFactor } from "@/constants/layout";
@@ -31,13 +31,13 @@ interface CompactModelSheetProps {
   providers: ProviderSelectorProvider[];
   selectedProvider: string;
   selectedModel: string;
+  speed?: AgentFeature;
   thinkingLabel: string | null;
   onSelect: (provider: string, modelId: string) => void;
   isLoading: boolean;
   profiles?: AgentProfilePicker | null;
   onApplyProfile?: (profileId: string) => void;
   onEditProfiles?: () => void;
-  onCreateProfile?: (seed: AgentProfileSeed) => void;
   onEditProfile?: (profileId: string) => void;
   onOpen?: () => void;
   onClose?: () => void;
@@ -55,30 +55,6 @@ function shortModelLabel(label: string): string {
   return separatorIndex === -1 ? label : label.slice(separatorIndex + 1);
 }
 
-function resolveModelSheetProfileActions(
-  onCreateProfile: ((seed: AgentProfileSeed) => void) | undefined,
-  onEditProfile: ((profileId: string) => void) | undefined,
-  close: () => void,
-): {
-  create?: (seed: AgentProfileSeed) => void;
-  edit?: (profileId: string) => void;
-} {
-  return {
-    create: onCreateProfile
-      ? (seed: AgentProfileSeed) => {
-          close();
-          onCreateProfile(seed);
-        }
-      : undefined,
-    edit: onEditProfile
-      ? (profileId: string) => {
-          close();
-          onEditProfile(profileId);
-        }
-      : undefined,
-  };
-}
-
 function availableProfileAction<T>(previewing: boolean, action: T | undefined): T | undefined {
   return previewing ? undefined : action;
 }
@@ -87,13 +63,13 @@ export function CompactModelSheet({
   providers: baseProviders,
   selectedProvider: baseProvider,
   selectedModel: baseModel,
+  speed,
   thinkingLabel,
   onSelect,
   isLoading: baseLoading,
   profiles = null,
   onApplyProfile,
   onEditProfiles,
-  onCreateProfile,
   onEditProfile,
   onOpen,
   onClose,
@@ -273,7 +249,10 @@ export function CompactModelSheet({
     onEditProfiles?.();
   }, [close, onEditProfiles]);
 
-  const profileActions = resolveModelSheetProfileActions(onCreateProfile, onEditProfile, close);
+  const handleEditProfile = (id: string) => {
+    close();
+    onEditProfile?.(id);
+  };
 
   const toggle = useCallback(() => {
     if (isOpen) {
@@ -329,6 +308,7 @@ export function CompactModelSheet({
         testID="combined-model-selector"
         chevron={null}
       >
+        <ComposerSpeedGlyph speed={speed} indicator />
         {hasSelectedProvider ? (
           <ComposerToolbarGlyph size={glyphSize}>
             <ModelIcon size={glyphSize} color={styles.providerIcon.color} />
@@ -370,8 +350,10 @@ export function CompactModelSheet({
               execution.isPreviewing,
               onEditProfiles && handleEditProfiles,
             )}
-            onCreateProfile={availableProfileAction(execution.isPreviewing, profileActions.create)}
-            onEditProfile={availableProfileAction(execution.isPreviewing, profileActions.edit)}
+            onEditProfile={availableProfileAction(
+              execution.isPreviewing,
+              onEditProfile && handleEditProfile,
+            )}
             onRetryProvider={onRetryProvider}
             isRetryingProvider={isRetryingProvider}
             scrolling={modelBrowserScrolling}
@@ -417,11 +399,10 @@ export function CompactModelSheet({
                 execution.isPreviewing,
                 onEditProfiles && handleEditProfiles,
               )}
-              onCreateProfile={availableProfileAction(
+              onEditProfile={availableProfileAction(
                 execution.isPreviewing,
-                profileActions.create,
+                onEditProfile && handleEditProfile,
               )}
-              onEditProfile={availableProfileAction(execution.isPreviewing, profileActions.edit)}
               onRetryProvider={onRetryProvider}
               isRetryingProvider={isRetryingProvider}
               scrolling={modelBrowserScrolling}

@@ -1,3 +1,4 @@
+import { BOUND_SCHEDULE_ID_LABEL } from "@getpaseo/protocol/agent-labels";
 import { teamStorageKey, executionMember } from "@getpaseo/protocol/workspace-team";
 import { getWorkspaceTeamService } from "../../workspace-team-runtime.js";
 import { AgentDirectory } from "../directory.js";
@@ -2685,6 +2686,65 @@ export function createPaseoToolCatalog(options: PaseoToolHostDependencies): Pase
       return {
         content: [],
         structuredContent: ensureValidJson({ success: true }),
+      };
+    },
+  );
+
+  // This is a management conversation, separate from the agents created by schedule runs.
+  const boundScheduleOutputSchema = {
+    id: z.string().nullable(),
+    schedule: StoredScheduleSchema.nullable(),
+  };
+
+  registerTool(
+    "bind_schedule",
+    {
+      title: "Bind schedule to conversation",
+      description:
+        "Bind one existing schedule on this host to the current conversation, replacing its previous binding. Use after the user asks to bind a task, or after creating a schedule they want to manage here. Pass null to unbind. Binding does not change, run, pause, or delete the schedule. Requires an agent-scoped session.",
+      inputSchema: {
+        id: z.string().trim().min(1).nullable(),
+      },
+      outputSchema: boundScheduleOutputSchema,
+    },
+    async ({ id }) => {
+      if (!callerAgentId) {
+        throw new Error("Schedule binding requires an agent-scoped session");
+      }
+      const schedule = id === null ? null : await requireScheduleTarget(id, "new-agent");
+      await updateAgentCommand(
+        { agentManager },
+        { agentId: callerAgentId, labels: { [BOUND_SCHEDULE_ID_LABEL]: id ?? "" } },
+      );
+      return {
+        content: [],
+        structuredContent: ensureValidJson({ id, schedule }),
+      };
+    },
+  );
+
+  registerTool(
+    "get_bound_schedule",
+    {
+      title: "Read conversation schedule",
+      description:
+        "Read this conversation's bound schedule and its latest settings and run history. Call before acting on 'this task' or changing a bound schedule; do not infer its ID from a title or stale chat history. Use the returned ID with the existing update_schedule, pause_schedule, resume_schedule, run_schedule_once, or schedule_logs tools. Only update future instructions when the user requests it; fixing one run does not imply changing the schedule. No binding returns null. A deleted task is an error: ask the user to unbind or explicitly choose another task.",
+      inputSchema: {},
+      outputSchema: boundScheduleOutputSchema,
+    },
+    async () => {
+      if (!callerAgentId) {
+        throw new Error("Schedule binding requires an agent-scoped session");
+      }
+      const agent = agentManager.getAgent(callerAgentId) ?? (await agentStorage.get(callerAgentId));
+      if (!agent) {
+        throw new Error(`Agent ${callerAgentId} not found`);
+      }
+      const id = agent.labels?.[BOUND_SCHEDULE_ID_LABEL] || null;
+      const schedule = id === null ? null : await requireScheduleTarget(id, "new-agent");
+      return {
+        content: [],
+        structuredContent: ensureValidJson({ id, schedule }),
       };
     },
   );

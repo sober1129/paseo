@@ -1,3 +1,4 @@
+import { i18n } from "@/i18n/i18next";
 import type { CreatePaseoWorktreeInput } from "@getpaseo/client/internal/daemon-client";
 import type { ForgeSearchItem } from "@getpaseo/protocol/messages";
 import type { ComboboxOptionModel } from "@/components/ui/combobox-options";
@@ -73,7 +74,7 @@ export function buildBranchPickerItems(details: readonly BranchPickerDetail[]): 
         kind: "branch",
         name: detail.name,
         refName: detail.name,
-        accessibilityLabel: `${detail.name}, branch`,
+        accessibilityLabel: i18n.t("workspaceCopy.branch", { name: detail.name }),
         committerDate: detail.committerDate,
       });
       continue;
@@ -97,7 +98,7 @@ export function buildBranchPickerItems(details: readonly BranchPickerDetail[]): 
         kind: "branch",
         name: detail.name,
         refName: `refs/remotes/origin/${detail.name}`,
-        accessibilityLabel: `${detail.name}, origin branch`,
+        accessibilityLabel: i18n.t("workspaceCopy.originBranch", { name: detail.name }),
         committerDate: detail.committerDate,
       });
     }
@@ -105,9 +106,9 @@ export function buildBranchPickerItems(details: readonly BranchPickerDetail[]): 
     if (hasLocal && (showsBothRefs || !hasRemote)) {
       const localItem: Extract<PickerItem, { kind: "branch" }> = {
         kind: "branch",
-        name: showsBothRefs ? `${detail.name} (local)` : detail.name,
+        name: showsBothRefs ? i18n.t("workspaceCopy.localRef", { name: detail.name }) : detail.name,
         refName: `refs/heads/${detail.name}`,
-        accessibilityLabel: `${detail.name}, local branch`,
+        accessibilityLabel: i18n.t("workspaceCopy.localBranch", { name: detail.name }),
         committerDate: detail.committerDate,
       };
       if (hasDivergence) {
@@ -174,7 +175,9 @@ export function defaultBasePickerItem(status: BaseRefCheckoutStatus): PickerItem
     kind: "branch",
     name,
     refName,
-    accessibilityLabel: status.upstreamRef ? `${name}, upstream branch` : `${name}, local branch`,
+    accessibilityLabel: status.upstreamRef
+      ? i18n.t("workspaceCopy.upstreamBranch", { name })
+      : i18n.t("workspaceCopy.localBranch", { name }),
   };
 }
 

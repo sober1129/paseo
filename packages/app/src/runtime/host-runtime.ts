@@ -1,3 +1,4 @@
+import type { SessionColorMutation, SessionColorsDocument } from "@/hosts/shared-session-colors";
 import type { FavoriteMutation, FavoritesDocument } from "@/hosts/shared-favorites";
 import { useSyncExternalStore, useMemo } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -1670,6 +1671,12 @@ export class HostRuntimeStore {
     this.hostRegistryLoaded = true;
     this.emitHostList();
     void this.initializeSharedHostSettings();
+  }
+
+  async requestSessionColors(input?: SessionColorMutation): Promise<SessionColorsDocument> {
+    if (!this.sharedSettingsClient?.sessionColors || !this.sharedSettingsToken)
+      throw new Error("请先在主机概览中连接跨设备共享配置，再设置会话颜色。");
+    return this.sharedSettingsClient.sessionColors(this.sharedSettingsToken, input);
   }
 
   async requestSharedFavorites(input?: FavoriteMutation): Promise<FavoritesDocument> {

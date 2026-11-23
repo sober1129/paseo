@@ -1,3 +1,4 @@
+import { i18n } from "@/i18n/i18next";
 /**
  * How often a relative label can change, which is all a caller needs to know to keep it honest.
  * `static` means it never will again.
@@ -53,8 +54,11 @@ function describeAge(date: Date, now: Date): Age {
     return { kind: "elapsed", value: `${Math.floor(elapsedMs / DAY_MS)}d`, resolution: "day" };
   }
 
-  const month = date.toLocaleDateString("en-US", { month: "short" });
-  return { kind: "date", value: `${month} ${date.getDate()}`, resolution: "static" };
+  const value = date.toLocaleDateString(i18n.language === "zh-CN" ? "zh-CN" : "en-US", {
+    month: "short",
+    day: "numeric",
+  });
+  return { kind: "date", value, resolution: "static" };
 }
 
 /**
@@ -63,8 +67,10 @@ function describeAge(date: Date, now: Date): Age {
  */
 export function describeTimeAgo(date: Date, now: Date = new Date()): RelativeTimeLabel {
   const age = describeAge(date, now);
-  if (age.kind === "now") return { label: "just now", resolution: age.resolution };
-  if (age.kind === "elapsed") return { label: `${age.value} ago`, resolution: age.resolution };
+  if (age.kind === "now")
+    return { label: i18n.t("workspace.git.pr.time.justNow"), resolution: age.resolution };
+  if (age.kind === "elapsed")
+    return { label: formatCompactTimeAgoAsProse(age.value), resolution: age.resolution };
   return { label: age.value, resolution: age.resolution };
 }
 
@@ -91,9 +97,19 @@ export function formatCompactTimeAgo(date: Date, now: Date = new Date()): string
  * A compact label put back into a sentence, for a tooltip or a line with room for prose:
  * "now" → "just now", "5m" → "5m ago", "Jan 15" stays a date.
  */
+const AGO_LABEL_KEY = {
+  m: "timeCopy.minutesAgo",
+  h: "timeCopy.hoursAgo",
+  d: "timeCopy.daysAgo",
+} as const;
+
 export function formatCompactTimeAgoAsProse(label: string): string {
-  if (label === "now") return "just now";
-  if (/^\d/.test(label)) return `${label} ago`;
+  if (label === "now") return i18n.t("workspace.git.pr.time.justNow");
+  const elapsed = /^(\d+)([mhd])$/.exec(label);
+  if (elapsed) {
+    const key = AGO_LABEL_KEY[elapsed[2] as keyof typeof AGO_LABEL_KEY];
+    return i18n.t(key, { count: Number(elapsed[1]) });
+  }
   return label;
 }
 

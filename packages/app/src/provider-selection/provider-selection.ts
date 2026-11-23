@@ -10,7 +10,10 @@ import { i18n } from "@/i18n/i18next";
 import { compareMatchScores, scoreTextFields } from "@getpaseo/protocol/search/text-match";
 import { filterSelectableModels } from "./model-catalog";
 
-export interface ProviderSelectionModelRow {
+export interface ProviderSelectionModelRow extends Pick<
+  AgentModelDefinition,
+  "contextWindowMaxTokens" | "thinkingOptions" | "defaultThinkingOptionId"
+> {
   /**
    * Row identity — `provider:modelId`. Used as the React key and as the row's
    * stable handle across list rebuilds. The name is historical; it has nothing
@@ -67,6 +70,9 @@ function buildModelRows(
     modelLabel: model.label,
     description: model.description ?? model.id,
     isDefault: model.isDefault,
+    contextWindowMaxTokens: model.contextWindowMaxTokens,
+    thinkingOptions: model.thinkingOptions,
+    defaultThinkingOptionId: model.defaultThinkingOptionId,
   }));
 }
 

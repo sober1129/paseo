@@ -29,7 +29,7 @@ export function HostBrowseDirectorySection({ host }: { host: HostProfile }) {
     [client, host.serverId, setHostBrowseRootDirectory, t],
   );
   return (
-    <SettingsSection title="Browse">
+    <SettingsSection title={t("hostSettingsCopy.browseTitle")}>
       <SettingsCard>
         <SettingsRow label={t("settings.host.browse.label")}>
           <Button

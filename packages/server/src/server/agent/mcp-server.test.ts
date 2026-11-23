@@ -5451,6 +5451,162 @@ describe("heartbeat ownership MCP tools", () => {
   });
 });
 
+describe("conversation schedule binding MCP tools", () => {
+  const logger = createTestLogger();
+
+  it("persists the binding across tool sessions, preserves other labels, and fails closed for deleted tasks", async () => {
+    const workdir = await mkdtemp(join(tmpdir(), "mcp-schedule-binding-"));
+    const storagePath = join(workdir, "agents");
+    const storage = new AgentStorage(storagePath, logger);
+    const agentManager = new AgentManager({
+      clients: createTestAgentClients(),
+      registry: storage,
+      logger,
+    });
+    const stored = createStoredSchedule({
+      prompt: "Weekly review",
+      cadence: { type: "cron", expression: "0 20 * * 0" },
+      target: { type: "new-agent", config: { provider: "codex", cwd: workdir } },
+    });
+    const inspect = vi.fn(async () => stored);
+    const scheduleService = { inspect } as unknown as ScheduleService;
+    try {
+      const agent = await agentManager.createAgent({ provider: "codex", cwd: workdir }, undefined, {
+        workspaceId: "wks_binding",
+        labels: { keep: "unchanged" },
+      });
+      const server = await createAgentMcpServer({
+        agentManager,
+        agentStorage: storage,
+        callerAgentId: agent.id,
+        scheduleService,
+        providerSnapshotManager: createOpenCodeManager().manager,
+        logger,
+      });
+      const bind = registeredTool(server, "bind_schedule");
+      await invokeToolWithParsedInput(bind, { id: stored.id });
+      await agentManager.flush();
+      await storage.flush();
+      const reloadedStorage = new AgentStorage(storagePath, logger);
+      const reloaded = await reloadedStorage.get(agent.id);
+      expect(reloaded?.labels).toEqual({ keep: "unchanged", "paseo.bound-schedule-id": stored.id });
+
+      const deps = createTestDeps();
+      const secondSession = await createAgentMcpServer({
+        agentManager: deps.agentManager,
+        agentStorage: reloadedStorage,
+        callerAgentId: agent.id,
+        scheduleService,
+        providerSnapshotManager: createOpenCodeManager().manager,
+        logger,
+      });
+      const read = registeredTool(secondSession, "get_bound_schedule");
+      expect((await read.handler({})).structuredContent).toEqual({
+        id: stored.id,
+        schedule: stored,
+      });
+      inspect.mockRejectedValue(new Error("Schedule not found: schedule-1"));
+      await expect(read.handler({})).rejects.toThrow("Schedule not found: schedule-1");
+      await expect(bind.handler({ id: "missing" })).rejects.toThrow("Schedule not found");
+      expect(agentManager.getAgent(agent.id)?.labels["paseo.bound-schedule-id"]).toBe(stored.id);
+      await bind.handler({ id: null });
+      expect(
+        (await registeredTool(server, "get_bound_schedule").handler({})).structuredContent,
+      ).toEqual({ id: null, schedule: null });
+      expect(agentManager.getAgent(agent.id)?.labels.keep).toBe("unchanged");
+    } finally {
+      await removeAgentStateDir(agentManager, storage, workdir);
+    }
+  });
+
+  it("rejects heartbeat bindings and unscoped requests without writing metadata", async () => {
+    const { agentManager, agentStorage, spies } = createTestDeps();
+    const stored = createStoredSchedule({
+      prompt: "Wake up",
+      cadence: { type: "cron", expression: "*/5 * * * *" },
+      target: { type: "agent", agentId: randomUUID() },
+    });
+    const options = {
+      agentManager,
+      agentStorage,
+      scheduleService: { inspect: async () => stored } as unknown as ScheduleService,
+      providerSnapshotManager: createOpenCodeManager().manager,
+      logger,
+    };
+    const server = await createAgentMcpServer({ ...options, callerAgentId: "agent-1" });
+    await expect(
+      registeredTool(server, "bind_schedule").handler({ id: stored.id }),
+    ).rejects.toThrow("Schedule not found");
+    await expect(
+      invokeToolWithParsedInput(registeredTool(server, "bind_schedule"), { id: " " }),
+    ).rejects.toThrow();
+    const unscoped = await createAgentMcpServer(options);
+    await expect(
+      registeredTool(unscoped, "bind_schedule").handler({ id: stored.id }),
+    ).rejects.toThrow("agent-scoped session");
+    await expect(registeredTool(unscoped, "get_bound_schedule").handler({})).rejects.toThrow(
+      "agent-scoped session",
+    );
+    expect(spies.agentManager.updateAgentMetadata).not.toHaveBeenCalled();
+  });
+
+  it("binds a schedule without changing it and reads fresh settings before an ordinary update", async () => {
+    const { agentManager, agentStorage, spies } = createTestDeps();
+    let stored = createStoredSchedule({
+      name: "Weekly review",
+      prompt: "Write the weekly review",
+      cadence: { type: "cron", expression: "0 20 * * 0", timezone: "Asia/Shanghai" },
+      target: { type: "new-agent", config: { provider: "codex", cwd: "/tmp" } },
+    });
+    const inspect = vi.fn(async () => stored);
+    const update = vi.fn(async (input: UpdateScheduleInput) => {
+      stored = { ...stored, prompt: input.prompt ?? stored.prompt };
+      return stored;
+    });
+    const server = await createAgentMcpServer({
+      agentManager,
+      agentStorage,
+      callerAgentId: "agent-1",
+      scheduleService: { inspect, update } as unknown as ScheduleService,
+      providerSnapshotManager: createOpenCodeManager().manager,
+      logger,
+    });
+    const bind = registeredTool(server, "bind_schedule");
+    const read = registeredTool(server, "get_bound_schedule");
+    spies.agentManager.getAgent.mockReturnValue({ labels: {} });
+    expect((await read.handler({})).structuredContent).toEqual({ id: null, schedule: null });
+    await bind.handler({ id: stored.id });
+    expect(spies.agentManager.updateAgentMetadata).toHaveBeenCalledWith("agent-1", {
+      labels: { "paseo.bound-schedule-id": stored.id },
+    });
+    expect(update).not.toHaveBeenCalled();
+
+    spies.agentManager.getAgent.mockReturnValue({
+      labels: { "paseo.bound-schedule-id": stored.id },
+    });
+    const bound = await read.handler({});
+    await registeredTool(server, "update_schedule").handler({
+      id: bound.structuredContent.id,
+      prompt: "Include BITS evidence in the weekly review",
+    });
+    expect(update).toHaveBeenCalledExactlyOnceWith({
+      id: stored.id,
+      prompt: "Include BITS evidence in the weekly review",
+    });
+    expect((await read.handler({})).structuredContent).toEqual({ id: stored.id, schedule: stored });
+    expect(stored.cadence).toEqual({
+      type: "cron",
+      expression: "0 20 * * 0",
+      timezone: "Asia/Shanghai",
+    });
+    await bind.handler({ id: null });
+    expect(spies.agentManager.updateAgentMetadata).toHaveBeenLastCalledWith("agent-1", {
+      labels: { "paseo.bound-schedule-id": "" },
+    });
+    expect(update).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("update_schedule MCP tool", () => {
   const logger = createTestLogger();
 

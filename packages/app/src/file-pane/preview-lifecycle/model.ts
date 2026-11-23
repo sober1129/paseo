@@ -1,3 +1,4 @@
+import { i18n } from "@/i18n/i18next";
 import type { FileReadResult } from "@getpaseo/client/internal/daemon-client";
 import type { AttachmentMetadata } from "@/attachments/types";
 import { persistAttachmentFromBytes } from "@/attachments/service";
@@ -170,7 +171,7 @@ function getNonReadySnapshot(snapshot: LiveFileSnapshot): FilePreviewLifecycleSn
     return { status: "error", message: snapshot.observation.error };
   }
   if (snapshot.observation?.status === "missing") {
-    return { status: "error", message: "File not found" };
+    return { status: "error", message: i18n.t("workspaceCopy.fileMissing") };
   }
   return initialSnapshot;
 }

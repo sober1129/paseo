@@ -1,3 +1,5 @@
+import { i18n } from "@/i18n/i18next";
+import { useTranslation } from "react-i18next";
 import { MoreVertical, Pause, Pencil, Play, RotateCw, Trash2 } from "lucide-react-native";
 import { useCallback, useState, type ReactElement } from "react";
 import { Pressable, Text, View, type PressableStateCallbackType } from "react-native";
@@ -81,15 +83,15 @@ function stateBadge(state: ScheduleDerivedState): {
 } {
   switch (state) {
     case "active":
-      return { label: "Active", variant: "success" };
+      return { label: i18n.t("scheduleBinding.active"), variant: "success" };
     case "paused":
-      return { label: "Paused", variant: "muted" };
+      return { label: i18n.t("scheduleBinding.paused"), variant: "muted" };
     case "expired":
-      return { label: "Expired", variant: "muted" };
+      return { label: i18n.t("schedules.expired"), variant: "muted" };
     case "finished":
-      return { label: "Finished", variant: "muted" };
+      return { label: i18n.t("schedules.finished"), variant: "muted" };
     case "targetGone":
-      return { label: "Target gone", variant: "error" };
+      return { label: i18n.t("schedules.targetGone"), variant: "error" };
   }
 }
 
@@ -107,13 +109,15 @@ function buildMeta(input: {
   const { schedule, state, serverName, singleHost } = input;
   const parts = [
     formatCadence(schedule.cadence),
-    `Created ${input.createdAgo}`,
-    schedule.lastRunAt ? `Last run ${input.lastRunAgo}` : "Never run",
+    i18n.t("schedules.created", { time: input.createdAgo }),
+    schedule.lastRunAt
+      ? i18n.t("schedules.lastRun", { time: input.lastRunAgo })
+      : i18n.t("schedules.neverRun"),
   ];
   if (state === "active") {
     const next = formatNextRun(schedule.nextRunAt);
     if (next) {
-      parts.push(`Next run ${next}`);
+      parts.push(i18n.t("schedules.nextRun", { time: next }));
     }
   }
   if (serverName && !singleHost) {
@@ -184,6 +188,7 @@ export function ScheduleRow({
   onRunNow,
   onDelete,
 }: ScheduleRowProps): ReactElement {
+  const { t } = useTranslation();
   const isCompact = useIsCompactFormFactor();
   const [isHovered, setIsHovered] = useState(false);
   const handlePointerEnter = useCallback(() => setIsHovered(true), []);
@@ -215,7 +220,10 @@ export function ScheduleRow({
         style={rowStyle}
         onPress={onEdit}
         accessibilityRole="button"
-        accessibilityLabel={`Edit ${productName.toLowerCase()} ${title}`}
+        accessibilityLabel={t("schedules.editItem", {
+          product: productName.toLowerCase(),
+          name: title,
+        })}
         testID={`schedule-row-${schedule.id}`}
       >
         <View style={styles.main}>
@@ -272,6 +280,7 @@ function ScheduleExecutionMenuItems({
 }: Pick<ScheduleRowProps, "schedule" | "pending" | "onPause" | "onResume" | "onRunNow"> & {
   canRun: boolean;
 }): ReactElement | null {
+  const { t } = useTranslation();
   if (schedule.target.type === "agent") {
     return null;
   }
@@ -283,11 +292,11 @@ function ScheduleExecutionMenuItems({
         leading={resumeLeading}
         disabled={!canRun}
         status={pending?.resume ? "pending" : "idle"}
-        pendingLabel="Resuming..."
+        pendingLabel={t("schedules.resuming")}
         onSelect={onResume}
         testID={`schedule-menu-resume-${schedule.id}`}
       >
-        Resume schedule
+        {t("schedules.resume")}
       </DropdownMenuItem>
     );
   } else {
@@ -296,11 +305,11 @@ function ScheduleExecutionMenuItems({
         leading={pauseLeading}
         disabled={schedule.status === "completed" || !canRun}
         status={pending?.pause ? "pending" : "idle"}
-        pendingLabel="Pausing..."
+        pendingLabel={t("schedules.pausing")}
         onSelect={onPause}
         testID={`schedule-menu-pause-${schedule.id}`}
       >
-        Pause schedule
+        {t("schedules.pause")}
       </DropdownMenuItem>
     );
   }
@@ -312,11 +321,11 @@ function ScheduleExecutionMenuItems({
         leading={runLeading}
         disabled={!canRun}
         status={pending?.runNow ? "pending" : "idle"}
-        pendingLabel="Starting..."
+        pendingLabel={t("common.states.starting")}
         onSelect={onRunNow}
         testID={`schedule-menu-run-${schedule.id}`}
       >
-        Run now
+        {t("schedules.runNow")}
       </DropdownMenuItem>
     </>
   );
@@ -346,6 +355,7 @@ function ScheduleKebabMenu({
 > & {
   canRun: boolean;
 }): ReactElement {
+  const { t } = useTranslation();
   const productName = scheduleProductName(schedule);
   const productNameLower = productName.toLowerCase();
   return (
@@ -354,7 +364,7 @@ function ScheduleKebabMenu({
         hitSlop={8}
         style={kebabTriggerStyle}
         accessibilityRole={isNative ? "button" : undefined}
-        accessibilityLabel={`${productName} actions`}
+        accessibilityLabel={t("schedules.actions", { product: productName })}
         testID={`schedule-kebab-${schedule.id}`}
       >
         {renderKebabTriggerIcon}
@@ -365,7 +375,7 @@ function ScheduleKebabMenu({
           onSelect={onEdit}
           testID={`schedule-menu-edit-${schedule.id}`}
         >
-          Edit {productNameLower}
+          {t("schedules.editProduct", { product: productNameLower })}
         </DropdownMenuItem>
         <ScheduleExecutionMenuItems
           schedule={schedule}
@@ -380,11 +390,11 @@ function ScheduleKebabMenu({
           leading={deleteLeading}
           destructive
           status={pending?.delete ? "pending" : "idle"}
-          pendingLabel="Deleting..."
+          pendingLabel={t("schedules.deleting")}
           onSelect={onDelete}
           testID={`schedule-menu-delete-${schedule.id}`}
         >
-          Delete {productNameLower}
+          {t("schedules.deleteItem", { product: productNameLower })}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

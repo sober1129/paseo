@@ -1,3 +1,4 @@
+import { i18n } from "@/i18n/i18next";
 import { useMemo, useState, useCallback, useEffect, type ReactElement } from "react";
 import { View, Text } from "react-native";
 import { useIsFocused } from "@react-navigation/native";
@@ -57,7 +58,7 @@ function resolveEmptyText(input: {
 }): string {
   if (input.isSearching) return input.t("sessions.noMatches");
   if (input.isAllHosts) return input.t("sessions.empty");
-  return "No sessions for this host";
+  return i18n.t("sessionsPage.empty");
 }
 
 export function SessionsScreen() {
@@ -144,7 +145,7 @@ function SessionsScreenContent() {
     return (
       <View style={styles.footer}>
         <Button variant="ghost" onPress={loadMore} disabled={isLoadingMore}>
-          {isLoadingMore ? "Loading..." : t("sessions.actions.loadMore")}
+          {isLoadingMore ? t("common.loading") : t("sessions.actions.loadMore")}
         </Button>
       </View>
     );
@@ -184,9 +185,9 @@ function SessionsScreenContent() {
       ) : null}
       {!isInitialLoad && showLoadError ? (
         <View style={styles.emptyContainer}>
-          <Text style={styles.emptyText}>Unable to load sessions</Text>
+          <Text style={styles.emptyText}>{t("sessionsPage.failed")}</Text>
           <Button variant="ghost" onPress={handleRefresh}>
-            Try again
+            {t("settings.project.actions.tryAgain")}
           </Button>
         </View>
       ) : null}
@@ -199,7 +200,7 @@ function SessionsScreenContent() {
             </Button>
           ) : (
             <Button variant="ghost" leftIcon={ChevronLeft} onPress={handleBack}>
-              Back
+              {t("common.actions.back")}
             </Button>
           )}
           <Button variant="ghost" leftIcon={Import} onPress={importSession.open}>

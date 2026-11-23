@@ -1,3 +1,4 @@
+import { i18n } from "@/i18n/i18next";
 import type { ReactNode } from "react";
 import type { TFunction } from "i18next";
 import React from "react";
@@ -33,15 +34,15 @@ function getPullRequestContextSubtitle(attachment: WorkspaceComposerAttachment):
     attachment.kind === "forge.change_request_check" ||
     attachment.kind === "github.pull_request_check"
   ) {
-    return "Check logs";
+    return i18n.t("conversationCopy.checkLogs");
   }
   if (
     attachment.kind === "forge.change_request_comment" ||
     attachment.kind === "github.pull_request_comment"
   ) {
-    return "Comment";
+    return i18n.t("review.comment.save");
   }
-  return "Review";
+  return i18n.t("message.attachments.review");
 }
 
 function getTextAttachmentSubtitle(
@@ -49,7 +50,7 @@ function getTextAttachmentSubtitle(
   t: TFunction,
 ): string {
   if (attachment.contextKind === "chat_history") {
-    return "Previous conversation";
+    return i18n.t("conversationCopy.previousConversation");
   }
   return t("message.attachments.text");
 }

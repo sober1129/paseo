@@ -1,3 +1,4 @@
+import { i18n } from "@/i18n/i18next";
 import {
   isCompleteGitRemote,
   parseGitHubRemoteUrl,
@@ -6,7 +7,7 @@ import {
 import { shortenPath } from "@/utils/shorten-path";
 import type { AddProjectHost, GithubRepositoryChoice } from "./model";
 
-export type AddProjectMethodId = "directory-search" | "browse" | "github" | "new-directory";
+export type AddProjectMethodId = "directory-search" | "browse" | "github";
 
 export interface AddProjectMethodOption {
   id: AddProjectMethodId;
@@ -38,47 +39,42 @@ export function buildAddProjectMethods(host: AddProjectHost): AddProjectMethodOp
   const options: AddProjectMethodOption[] = [];
   options.push({
     id: "directory-search",
-    label: "Search for directory",
-    description: `Find a directory on ${host.label}`,
+    label: i18n.t("addProject.searchDirectory"),
+    description: i18n.t("addProject.findOnHost", { host: host.label }),
   });
+  const hostDirectoryKey = host.canCreateDirectory
+    ? "addProject.createOnHost"
+    : "addProject.browseOnHost";
   options.push({
     id: "browse",
-    label: "Browse",
+    label: i18n.t("addProject.browse"),
     description: host.canBrowse
-      ? "Choose or create a directory in Finder"
-      : `Browse folders on ${host.label}`,
+      ? i18n.t("addProject.finder")
+      : i18n.t(hostDirectoryKey, { host: host.label }),
   });
   options.push({
     id: "github",
-    label: "Clone from GitHub",
+    label: i18n.t("addProject.cloneFromGithub"),
     description: githubMethodDescription(host),
     disabled: !host.canCloneGithubRepositories,
-  });
-  options.push({
-    id: "new-directory",
-    label: "New directory",
-    description: host.canCreateDirectory
-      ? `Create an empty directory on ${host.label}`
-      : "Update this host to create directories",
-    disabled: !host.canCreateDirectory,
   });
   return options;
 }
 
 export function addProjectMethodEmptyText(host: AddProjectHost | null): string {
   return host?.canAddProject === false
-    ? "Update the host to use Add Project."
-    : "No matching options";
+    ? i18n.t("addProject.updateHost")
+    : i18n.t("addProject.noMatches");
 }
 
 function githubMethodDescription(host: AddProjectHost): string {
   if (!host.canCloneGithubRepositories) {
-    return "Update this host to clone GitHub repositories";
+    return i18n.t("addProject.updateToClone");
   }
   if (host.canSearchGithubRepositories) {
-    return "Search projects available to your GitHub account";
+    return i18n.t("addProject.githubProjects");
   }
-  return "Enter a GitHub URL or owner/repo";
+  return i18n.t("addProject.enterRepository");
 }
 
 export function pathBaseName(path: string): string {
@@ -100,7 +96,7 @@ export function buildManualGithubRepositoryChoices(query: string): GithubReposit
         id: `manual:${repo}`,
         nameWithOwner: identity?.repo ?? remoteName,
         cloneUrl: repo,
-        description: "Clone this repository URL",
+        description: i18n.t("addProject.cloneUrl"),
         updatedAt: null,
       },
     ];
@@ -114,7 +110,7 @@ export function buildManualGithubRepositoryChoices(query: string): GithubReposit
     nameWithOwner,
     cloneUrl: nameWithOwner,
     cloneProtocol,
-    description: `Clone owner/repo via ${cloneProtocol.toUpperCase()}`,
+    description: i18n.t("addProject.cloneVia", { protocol: cloneProtocol.toUpperCase() }),
     updatedAt: null,
   }));
 }

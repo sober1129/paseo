@@ -289,7 +289,10 @@ export function createStreamPresentation() {
       // One rendering path: history splits the same way the live head does, and
       // `blocksBySource` keeps both the live block identities and the split cost
       // from being paid again when only the tail's array identity changed.
-      historyRows = projectPluginTimelineItems(input.tail, input.transform).flatMap<StreamItem>(
+      // Replayed history pages may contain newer snapshots of the same message or tool call.
+      const byId = new Map(input.tail.map((item) => [item.id, item]));
+      const history = byId.size === input.tail.length ? input.tail : Array.from(byId.values());
+      historyRows = projectPluginTimelineItems(history, input.transform).flatMap<StreamItem>(
         nativeBlocks,
       );
       historySource = input.tail;

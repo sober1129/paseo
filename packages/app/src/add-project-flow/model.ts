@@ -44,7 +44,6 @@ export type AddProjectPage =
       repository: GithubRepositoryChoice;
       isSubmitting: boolean;
     } & SearchPageState)
-  | ({ kind: "new-directory-parent"; hostId: string } & SearchPageState)
   | {
       kind: "new-directory-name";
       hostId: string;
@@ -212,18 +211,10 @@ export function openGithubLocationPage(
   });
 }
 
-export function openNewDirectoryParentPage(
-  state: AddProjectFlowState,
-  hostId: string,
-): AddProjectFlowState {
-  return pushAddProjectPage(state, { ...searchPage("new-directory-parent"), hostId });
-}
-
-export function openNewDirectoryNamePage(
-  state: AddProjectFlowState,
-  hostId: string,
-  parentPath: string,
-): AddProjectFlowState {
+export function openNewDirectoryNamePage(state: AddProjectFlowState): AddProjectFlowState {
+  const page = currentAddProjectPage(state);
+  if (page.kind !== "directory-browse") return state;
+  const { hostId, directory: parentPath } = page;
   const draftKey = newDirectoryDraftKey(hostId, parentPath);
   return pushAddProjectPage(state, {
     kind: "new-directory-name",

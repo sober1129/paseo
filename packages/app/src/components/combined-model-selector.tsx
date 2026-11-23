@@ -1,3 +1,5 @@
+import { ComposerSpeedGlyph } from "@/composer/agent-controls/glyph";
+import { ReasoningPanel, type ReasoningSettings } from "@/composer/agent-controls/reasoning-panel";
 import { useStableEvent } from "@/hooks/use-stable-event";
 import { ModelHostActions } from "@/screens/workspace/model-host-picker";
 import { useExecutionModelSelection } from "@/screens/workspace/use-execution-model-selection";
@@ -6,8 +8,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, Text, View, type PressableStateCallbackType } from "react-native";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
-import type { AgentProvider } from "@getpaseo/protocol/agent-types";
-import type { AgentProfilePicker, AgentProfileSeed } from "@/agent-profiles";
+import type { AgentFeature, AgentProvider } from "@getpaseo/protocol/agent-types";
+import type { AgentProfilePicker } from "@/agent-profiles";
 import { ComboboxTrigger } from "@/components/ui/combobox-trigger";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { Combobox, type ComboboxOption, type ComboboxProps } from "@/components/ui/combobox";
@@ -28,6 +30,7 @@ const foregroundMutedMapping = (theme: Theme) => ({
 function noop() {}
 
 interface CombinedModelSelectorProps {
+  reasoning?: ReasoningSettings;
   providers: ProviderSelectorProvider[];
   selectedProvider: string;
   selectedModel: string;
@@ -36,7 +39,6 @@ interface CombinedModelSelectorProps {
   profiles?: AgentProfilePicker | null;
   onApplyProfile?: (profileId: string) => void;
   onEditProfiles?: () => void;
-  onCreateProfile?: (seed: AgentProfileSeed) => void;
   onEditProfile?: (profileId: string) => void;
   renderTrigger?: (input: {
     selectedModelLabel: string;
@@ -64,6 +66,7 @@ interface CombinedModelSelectorProps {
    */
   triggerFill?: boolean;
   toolbar?: {
+    speed?: AgentFeature;
     glyphSize: number;
     showCaret: boolean;
   };
@@ -86,7 +89,6 @@ export function CombinedModelSelector({
   profiles = null,
   onApplyProfile,
   onEditProfiles,
-  onCreateProfile,
   onEditProfile,
   renderTrigger,
   onOpen,
@@ -99,6 +101,7 @@ export function CombinedModelSelector({
   desktopMinWidth,
   triggerFill = false,
   toolbar,
+  reasoning,
 }: CombinedModelSelectorProps) {
   const { t } = useTranslation();
   const toast = useToast();
@@ -121,6 +124,8 @@ export function CombinedModelSelector({
   const isCompact = useIsCompactFormFactor();
   const modelBrowserScrolling = resolveModelBrowserScrolling({ isNative, isCompact });
   const anchorRef = useRef<View>(null);
+  const [showModels, setShowModels] = useState(false);
+  const showReasoning = Boolean(reasoning) && !showModels;
   const [isOpen, setIsOpen] = useState(false);
   const [isContentReady, setIsContentReady] = useState(isWeb);
   const browser = useModelBrowser({
@@ -137,6 +142,7 @@ export function CombinedModelSelector({
     (open: boolean) => {
       setIsOpen(open);
       if (open) {
+        setShowModels(false);
         prepareToOpen();
         onOpen?.();
         return;
@@ -216,14 +222,6 @@ export function CombinedModelSelector({
     onEditProfiles?.();
   }, [handleOpenChange, onEditProfiles]);
 
-  const handleCreateProfile = useCallback(
-    (seed: AgentProfileSeed) => {
-      handleOpenChange(false);
-      onCreateProfile?.(seed);
-    },
-    [handleOpenChange, onCreateProfile],
-  );
-
   const handleEditProfile = useCallback(
     (profileId: string) => {
       handleOpenChange(false);
@@ -248,11 +246,6 @@ export function CombinedModelSelector({
         execution.isPreviewing,
         onEditProfiles,
         handleEditProfiles,
-      )}
-      onCreateProfile={availableProfileAction(
-        execution.isPreviewing,
-        onCreateProfile,
-        handleCreateProfile,
       )}
       onEditProfile={availableProfileAction(
         execution.isPreviewing,
@@ -311,7 +304,8 @@ export function CombinedModelSelector({
           block={false}
           chevron={toolbar?.showCaret === false ? null : undefined}
         >
-          {baseProvider.trim().length > 0 ? (
+          {toolbar && <ComposerSpeedGlyph speed={toolbar.speed} indicator />}
+          {!reasoning && baseProvider.trim().length > 0 ? (
             <View style={toolbar?.glyphSize === 20 ? styles.toolbarGlyph20 : styles.toolbarGlyph16}>
               <ModelProviderGlyph
                 provider={baseProvider}
@@ -323,25 +317,41 @@ export function CombinedModelSelector({
           <Text style={styles.triggerText} numberOfLines={1} ellipsizeMode="tail">
             {currentModelLabel}
           </Text>
+          {reasoning && (
+            <Text style={styles.effortText} numberOfLines={1}>
+              {reasoning.label}
+            </Text>
+          )}
         </ComboboxTrigger>
       )}
       <Combobox
         options={EMPTY_COMBOBOX_OPTIONS}
+        searchable={!showReasoning}
+        title={showReasoning ? t("agentControls.thinking.title") : undefined}
         value=""
         onSelect={noop}
         open={isOpen}
         onOpenChange={handleOpenChange}
         anchorRef={anchorRef}
         desktopPlacement={desktopPlacement}
-        desktopMinWidth={desktopMinWidth}
+        desktopMinWidth={showReasoning ? 258 : desktopMinWidth}
         desktopLockWidth
-        desktopFixedHeight={browser.desktopFixedHeight}
+        desktopFixedHeight={showReasoning ? undefined : browser.desktopFixedHeight}
         desktopChildrenScrollEnabled={false}
-        header={header}
+        header={showReasoning ? undefined : header}
         mobileChildrenScrollEnabled={!browser.isProviderView || !isNative}
         mobileChildrenContentContainerStyle={styles.mobileBrowserContent}
       >
-        {selectorBody}
+        {showReasoning && reasoning ? (
+          <ReasoningPanel
+            settings={{ ...reasoning, speed: toolbar?.speed ?? reasoning.speed }}
+            model={currentModelLabel}
+            openModels={() => setShowModels(true)}
+            disabled={disabled}
+          />
+        ) : (
+          selectorBody
+        )}
       </Combobox>
     </>
   );
@@ -362,6 +372,7 @@ const styles = StyleSheet.create((theme) => ({
     paddingHorizontal: theme.spacing[2],
     borderRadius: theme.borderRadius["2xl"],
   },
+  effortText: { color: theme.colors.foregroundMuted, fontSize: theme.fontSize.sm, flexShrink: 0 },
   triggerHovered: {
     backgroundColor: theme.colors.surface2,
   },

@@ -1,3 +1,5 @@
+import { i18n } from "@/i18n/i18next";
+import { useTranslation } from "react-i18next";
 import { useCallback, useMemo, type ReactElement, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import type { GestureResponderEvent } from "react-native";
@@ -47,7 +49,7 @@ function formatConnectionEndpoint(endpoint: string): string {
 // path, so they read as "Local". TCP and relay show the address being used.
 function formatActiveConnectionLabel(connection: ActiveConnection): string {
   if (connection.type === "directSocket" || connection.type === "directPipe") {
-    return "Local";
+    return i18n.t("settings.hostPicker.local");
   }
   return formatConnectionEndpoint(connection.endpoint);
 }
@@ -73,6 +75,7 @@ export function HostPickerOption({
   onOpenHostSettings,
   testID,
 }: HostPickerOptionProps): ReactElement {
+  const { t } = useTranslation();
   const { theme } = useUnistyles();
   const activeConnection = useHostRuntimeSnapshot(serverId)?.activeConnection ?? null;
   const connectionLabel =
@@ -94,13 +97,14 @@ export function HostPickerOption({
         onPress={handleSettingsPress}
         hitSlop={8}
         accessibilityRole="button"
-        accessibilityLabel={`Open ${label} settings`}
+        accessibilityLabel={t("hostPicker.openSettings", { host: label })}
       >
         <Settings size={theme.iconSize.sm} color={theme.colors.foregroundMuted} />
       </Pressable>
     );
   }, [
     handleSettingsPress,
+    t,
     label,
     onOpenHostSettings,
     theme.colors.foregroundMuted,
@@ -121,11 +125,11 @@ export function HostPickerOption({
   );
 }
 
-const SYSTEM_HOST_PICKER_OPTION_LABELS: Record<"add" | "all" | "enableBuiltInDaemon", string> = {
-  add: "Add host",
-  all: "All hosts",
-  enableBuiltInDaemon: "Enable built-in daemon",
-};
+const SYSTEM_HOST_PICKER_OPTION_LABEL_KEYS = {
+  add: "settings.addHost",
+  all: "homeOverview.allHosts",
+  enableBuiltInDaemon: "settings.enableBuiltInDaemon",
+} as const;
 
 function SystemHostPickerOption({
   active,
@@ -142,7 +146,8 @@ function SystemHostPickerOption({
 }): ReactElement {
   const { theme } = useUnistyles();
   const Icon = kind === "add" ? Plus : Server;
-  const label = SYSTEM_HOST_PICKER_OPTION_LABELS[kind];
+  const { t } = useTranslation();
+  const label = t(SYSTEM_HOST_PICKER_OPTION_LABEL_KEYS[kind]);
   const leadingSlot = useMemo(
     () => <Icon size={theme.iconSize.sm} color={theme.colors.foregroundMuted} />,
     [Icon, theme.colors.foregroundMuted, theme.iconSize.sm],
@@ -205,6 +210,7 @@ export function HostPicker({
   hostOptionTestID,
   children,
 }: HostPickerProps): ReactElement {
+  const { t } = useTranslation();
   const localServerId = useLocalDaemonServerId();
   const orderedHosts = useMemo(
     () => orderHostsLocalFirst(hosts, localServerId),
@@ -213,15 +219,16 @@ export function HostPicker({
 
   const options = useMemo(() => {
     const hostOptions = orderedHosts.map((host) => ({ id: host.serverId, label: host.label }));
-    if (includeAllHost) hostOptions.unshift({ id: ALL_HOSTS_OPTION_ID, label: "All hosts" });
-    if (includeAddHost) hostOptions.push({ id: ADD_HOST_OPTION_ID, label: "Add host" });
+    if (includeAllHost)
+      hostOptions.unshift({ id: ALL_HOSTS_OPTION_ID, label: t("homeOverview.allHosts") });
+    if (includeAddHost) hostOptions.push({ id: ADD_HOST_OPTION_ID, label: t("settings.addHost") });
     if (includeEnableBuiltInDaemon)
       hostOptions.push({
         id: ENABLE_BUILT_IN_DAEMON_OPTION_ID,
-        label: "Enable built-in daemon",
+        label: t("settings.enableBuiltInDaemon"),
       });
     return hostOptions;
-  }, [orderedHosts, includeAllHost, includeAddHost, includeEnableBuiltInDaemon]);
+  }, [t, orderedHosts, includeAllHost, includeAddHost, includeEnableBuiltInDaemon]);
 
   const isSearchable = searchable === true && orderedHosts.length > SEARCHABLE_THRESHOLD;
 
@@ -306,8 +313,8 @@ export function HostPicker({
         onSelect={handleSelect}
         renderOption={renderOption}
         searchable={isSearchable}
-        searchPlaceholder="Search hosts"
-        title={title ?? "Host"}
+        searchPlaceholder={t("hostPicker.search")}
+        title={title ?? t("settings.groups.host")}
         open={open}
         onOpenChange={onOpenChange}
         anchorRef={anchorRef}

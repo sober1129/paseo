@@ -35,7 +35,7 @@ import {
 import { HostPicker } from "@/components/hosts/host-picker";
 import { SidebarDisplayPreferencesMenu } from "@/components/sidebar/display-preferences/menu";
 import { SidebarSeparator } from "@/components/sidebar/sidebar-separator";
-import { SidebarNavRows, SidebarFooterNavigation } from "@/components/sidebar/sidebar-nav-rows";
+import { SidebarNavRows, SidebarFooterNavigationItem } from "@/components/sidebar/sidebar-nav-rows";
 import { SidebarHelpMenu } from "@/components/sidebar/sidebar-help-menu";
 import { SidebarResizeHandle } from "@/components/sidebar-resize-handle";
 import { DensityIcon } from "@/components/ui/density-icon";
@@ -60,6 +60,7 @@ import { type SidebarGroupMode, useSidebarViewStore } from "@/stores/sidebar-vie
 import { useHosts } from "@/runtime/host-runtime";
 import { PluginSidebarItem } from "@/plugins/sidebar-items";
 import { builtinSidebarNavLabelKey } from "@/sidebar-nav/model";
+import { useBottomMenu } from "@/sidebar-nav/use-bottom-menu";
 import { useSidebarNavItems } from "@/sidebar-nav/use-sidebar-nav-items";
 import { usePanelStore } from "@/stores/panel-store";
 import { useOwnsWindowChromeCorner, WindowChromeSafeArea } from "@/utils/desktop-window";
@@ -429,6 +430,7 @@ function SidebarFooter({
 }) {
   const newAgentKeys = useShortcutKeys("new-agent");
   const settingsKeys = useShortcutKeys("toggle-settings");
+  const { items } = useBottomMenu();
 
   // Navigation, project and host actions share the fixed footer icon line.
   return (
@@ -443,20 +445,42 @@ function SidebarFooter({
             contentContainerStyle={styles.footerPrimaryContent}
             testID="sidebar-footer-primary-actions"
           >
-            <SidebarFooterNavigation onBeforeNavigate={onBeforeNavigate} />
-            <FooterIconButton
-              onPress={handleOpenProject}
-              testID="sidebar-add-project"
-              label={labels.addProject}
-              icon={FolderPlus}
-              shortcutKeys={newAgentKeys}
-            />
-            <SidebarUsageIcon label={labels.usage} />
-            <SidebarHostPicker
-              label={labels.hosts}
-              onAddHost={handleAddHost}
-              onOpenHostSettings={handleOpenHostSettings}
-            />
+            {items
+              .filter((item) => item.visible)
+              .map((item) => {
+                switch (item.key) {
+                  case "add-project":
+                    return (
+                      <FooterIconButton
+                        key={item.key}
+                        onPress={handleOpenProject}
+                        testID="sidebar-add-project"
+                        label={labels.addProject}
+                        icon={FolderPlus}
+                        shortcutKeys={newAgentKeys}
+                      />
+                    );
+                  case "usage":
+                    return <SidebarUsageIcon key={item.key} label={labels.usage} />;
+                  case "hosts":
+                    return (
+                      <SidebarHostPicker
+                        key={item.key}
+                        label={labels.hosts}
+                        onAddHost={handleAddHost}
+                        onOpenHostSettings={handleOpenHostSettings}
+                      />
+                    );
+                  default:
+                    return (
+                      <SidebarFooterNavigationItem
+                        key={item.key}
+                        id={item.key}
+                        onBeforeNavigate={onBeforeNavigate}
+                      />
+                    );
+                }
+              })}
           </ScrollView>
           <View style={styles.footerSpacer} />
           <SidebarHelpMenu />
@@ -486,8 +510,7 @@ function SidebarUsageIcon({ label }: { label: string }) {
 }
 
 /**
- * The footer rows in the user's `sidebarFooterItems` order: the Usage item and plugin rows. The
- * Usage item is left out while it has no summary to show.
+ * Preserve existing plugin surfaces independently of the bottom action buttons.
  */
 function SidebarFooterRows({ onBeforeNavigate }: { onBeforeNavigate?: () => void }) {
   const { items } = useSidebarNavItems("footer");
@@ -830,9 +853,10 @@ function DesktopSidebar({
 }
 
 function WorkspacesSectionHeader() {
+  const { t } = useTranslation();
   return (
     <View style={styles.workspacesHeader} testID="sidebar-workspaces-header">
-      <SidebarSectionHeader title="Workspaces">
+      <SidebarSectionHeader title={t("shell.commandCenter.workspaces")}>
         <Tooltip delayDuration={300}>
           <TooltipTrigger asChild>
             <View>
@@ -840,7 +864,7 @@ function WorkspacesSectionHeader() {
             </View>
           </TooltipTrigger>
           <TooltipContent side="bottom" align="center" offset={8}>
-            <IconTooltipContent label="Display preferences" />
+            <IconTooltipContent label={t("sidebar.display.trigger")} />
           </TooltipContent>
         </Tooltip>
       </SidebarSectionHeader>

@@ -128,7 +128,7 @@ it("defaults to live sessions on every host, exposes unread completion and navig
   expect(ui.getByText("VM finished")).toBeTruthy();
 });
 
-it("shows cross-host active sessions in a narrow sidebar without idle rows and opens the exact host", async () => {
+it("shows recent cross-host sessions including prior-day idle rows and opens the exact host", async () => {
   const hosts = [
     { serverId: "mac", label: "Mac", connected: true, fresh: true },
     { serverId: "vm", label: "devbox", connected: true, fresh: true },
@@ -160,8 +160,8 @@ it("shows cross-host active sessions in a narrow sidebar without idle rows and o
     ),
   );
   const ui = within(container);
-  expect(ui.getByText("今日活跃")).toBeTruthy();
-  expect(ui.queryByText("Old idle")).toBeNull();
+  expect(ui.getByText("最近活跃")).toBeTruthy();
+  expect(ui.getByText("Old idle")).toBeTruthy();
   act(() => ui.getByRole("button", { name: "devbox · Finished · 已完成" }).click());
   expect(open).toHaveBeenCalledWith("vm", "same");
   expect(container.getBoundingClientRect().width).toBe(300);
@@ -371,10 +371,19 @@ it("filters by clicking status lights and preserves order when session state cha
     .screenshot({ path: "/private/tmp/paseo-active-status-lights.png" });
 });
 
-it("removes a session only from today's list and preserves the preference after rehydration", async () => {
+it("temporarily hides a recent session and preserves the preference after rehydration", async () => {
   const today = new Date();
   const sessions = buildHomeSessions(
-    [agent({ title: "Dismiss me", lastActivityAt: today })],
+    [
+      agent({ title: "Dismiss me", lastActivityAt: today }),
+      ...Array.from({ length: 10 }, (_, index) =>
+        agent({
+          id: `older-${index}`,
+          title: `Older task ${index}`,
+          lastActivityAt: new Date(today.getTime() - (index + 1) * 86_400_000),
+        }),
+      ),
+    ],
     [{ serverId: "mac", label: "Mac", fresh: true, connected: true }],
   );
   const open = vi.fn();
@@ -386,11 +395,13 @@ it("removes a session only from today's list and preserves the preference after 
       <ActiveSessionSidebarView sessions={sessions} loading={false} openSession={open} />,
     ),
   );
+  expect(within(container).queryByText("Older task 9")).toBeNull();
   await userEvent.hover(within(container).getByText("Dismiss me"));
-  act(() => within(container!).getByRole("button", { name: "从今日活跃移除 Dismiss me" }).click());
+  act(() => within(container!).getByRole("button", { name: "从最近活跃移除 Dismiss me" }).click());
   expect(within(container).queryByText("Dismiss me")).toBeNull();
   expect(open).not.toHaveBeenCalled();
-  expect(sessions).toHaveLength(1);
+  expect(within(container).getByText("Older task 9")).toBeTruthy();
+  expect(sessions).toHaveLength(11);
   await act(async () => {
     await useDismissedSessions.persist.rehydrate();
   });
@@ -401,7 +412,7 @@ it("removes a session only from today's list and preserves the preference after 
   await vi.waitFor(() => expect(within(container!).getByText("Dismiss me")).toBeTruthy());
 });
 
-it("shows one daily entry for cross-host panes and opens the captain", async () => {
+it("shows one recent entry for cross-host panes and opens the captain", async () => {
   const today = new Date();
   const sessions = buildHomeSessions(
     [

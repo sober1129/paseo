@@ -1,6 +1,37 @@
 import { app, Menu, BrowserWindow, ipcMain } from "electron";
 import { getActivePaseoBrowserWebContentsForHostWindow } from "./browser-webviews/index.js";
 
+const ZH_CN_MENU_LABELS: Readonly<Record<string, string>> = {
+  File: "文件",
+  "New Window": "新建窗口",
+  Edit: "编辑",
+  Undo: "撤销",
+  Redo: "重做",
+  Cut: "剪切",
+  Copy: "复制",
+  Paste: "粘贴",
+  "Select All": "全选",
+  View: "视图",
+  "Zoom In": "放大",
+  "Zoom Out": "缩小",
+  "Actual Size": "实际大小",
+  Reload: "重新加载",
+  "Force Reload": "强制重新加载",
+  "Toggle Developer Tools": "切换开发者工具",
+  "Toggle Full Screen": "切换全屏",
+  Window: "窗口",
+  Minimize: "最小化",
+  Zoom: "缩放",
+  "Bring All to Front": "将所有窗口移到前面",
+  Close: "关闭",
+};
+
+let menuLocale: "en" | "zh-CN" = "en";
+
+function menuLabel(english: string): string {
+  return menuLocale === "zh-CN" ? (ZH_CN_MENU_LABELS[english] ?? english) : english;
+}
+
 interface ShowContextMenuInput {
   kind?: "terminal";
   hasSelection?: boolean;
@@ -91,10 +122,10 @@ function buildApplicationMenuTemplate(
         ]
       : []),
     {
-      label: "File",
+      label: menuLabel("File"),
       submenu: [
         {
-          label: "New Window",
+          label: menuLabel("New Window"),
           accelerator: "CmdOrCtrl+Shift+N",
           click: () => {
             options.onNewWindow();
@@ -103,22 +134,22 @@ function buildApplicationMenuTemplate(
       ],
     },
     {
-      label: "Edit",
+      label: menuLabel("Edit"),
       submenu: [
-        { role: "undo" },
-        { role: "redo" },
+        { role: "undo", label: menuLocale === "zh-CN" ? menuLabel("Undo") : undefined },
+        { role: "redo", label: menuLocale === "zh-CN" ? menuLabel("Redo") : undefined },
         { type: "separator" },
-        { role: "cut" },
-        { role: "copy" },
-        { role: "paste" },
-        { role: "selectAll" },
+        { role: "cut", label: menuLocale === "zh-CN" ? menuLabel("Cut") : undefined },
+        { role: "copy", label: menuLocale === "zh-CN" ? menuLabel("Copy") : undefined },
+        { role: "paste", label: menuLocale === "zh-CN" ? menuLabel("Paste") : undefined },
+        { role: "selectAll", label: menuLocale === "zh-CN" ? menuLabel("Select All") : undefined },
       ],
     },
     {
-      label: "View",
+      label: menuLabel("View"),
       submenu: [
         {
-          label: "Zoom In",
+          label: menuLabel("Zoom In"),
           accelerator: "CmdOrCtrl+=",
           enabled: zoomEnabled,
           click: withBrowserWindow((win) => {
@@ -126,7 +157,7 @@ function buildApplicationMenuTemplate(
           }),
         },
         {
-          label: "Zoom Out",
+          label: menuLabel("Zoom Out"),
           accelerator: "CmdOrCtrl+-",
           enabled: zoomEnabled,
           click: withBrowserWindow((win) => {
@@ -134,7 +165,7 @@ function buildApplicationMenuTemplate(
           }),
         },
         {
-          label: "Actual Size",
+          label: menuLabel("Actual Size"),
           accelerator: "CmdOrCtrl+0",
           enabled: zoomEnabled,
           click: withBrowserWindow((win) => {
@@ -143,7 +174,7 @@ function buildApplicationMenuTemplate(
         },
         { type: "separator" },
         {
-          label: "Reload",
+          label: menuLabel("Reload"),
           accelerator: "CmdOrCtrl+R",
           click: withBrowserWindow((win) => {
             reloadActiveBrowserOrWindow({
@@ -153,7 +184,7 @@ function buildApplicationMenuTemplate(
           }),
         },
         {
-          label: "Force Reload",
+          label: menuLabel("Force Reload"),
           accelerator: "CmdOrCtrl+Shift+R",
           click: withBrowserWindow((win) => {
             reloadActiveBrowserOrWindow({
@@ -163,19 +194,36 @@ function buildApplicationMenuTemplate(
             });
           }),
         },
-        { role: "toggleDevTools" },
+        {
+          role: "toggleDevTools",
+          label: menuLocale === "zh-CN" ? menuLabel("Toggle Developer Tools") : undefined,
+        },
         { type: "separator" },
-        { role: "togglefullscreen" },
+        {
+          role: "togglefullscreen",
+          label: menuLocale === "zh-CN" ? menuLabel("Toggle Full Screen") : undefined,
+        },
       ],
     },
     {
-      label: "Window",
+      label: menuLabel("Window"),
       submenu: [
-        { role: "minimize" },
-        { role: "zoom" },
+        { role: "minimize", label: menuLocale === "zh-CN" ? menuLabel("Minimize") : undefined },
+        { role: "zoom", label: menuLocale === "zh-CN" ? menuLabel("Zoom") : undefined },
         ...(isMac
-          ? [{ type: "separator" as const }, { role: "front" as const }]
-          : [{ role: "close" as const }]),
+          ? [
+              { type: "separator" as const },
+              {
+                role: "front" as const,
+                label: menuLocale === "zh-CN" ? menuLabel("Bring All to Front") : undefined,
+              },
+            ]
+          : [
+              {
+                role: "close" as const,
+                label: menuLocale === "zh-CN" ? menuLabel("Close") : undefined,
+              },
+            ]),
       ],
     },
   ];
@@ -194,7 +242,21 @@ function rebuildApplicationMenu(): void {
 
 export function setupApplicationMenu(options: ApplicationMenuOptions): void {
   applicationMenuOptions = options;
+  menuLocale = /^zh(?:$|-(?:CN|Hans)(?:$|-))/i.test(app.getLocale()) ? "zh-CN" : "en";
   rebuildApplicationMenu();
+
+  ipcMain.handle("paseo:menu:set-locale", (event, locale: unknown) => {
+    if (
+      !BrowserWindow.fromWebContents(event.sender) ||
+      event.senderFrame !== event.sender.mainFrame ||
+      (locale !== "en" && locale !== "zh-CN") ||
+      locale === menuLocale
+    ) {
+      return;
+    }
+    menuLocale = locale;
+    rebuildApplicationMenu();
+  });
 
   ipcMain.handle("paseo:menu:showContextMenu", (event, input?: ShowContextMenuInput) => {
     const win = BrowserWindow.fromWebContents(event.sender);
@@ -208,19 +270,19 @@ export function setupApplicationMenu(options: ApplicationMenuOptions): void {
 
     const contextMenu = Menu.buildFromTemplate([
       {
-        label: "Copy",
+        label: menuLabel("Copy"),
         role: "copy",
         enabled: input.hasSelection === true,
       },
       {
-        label: "Paste",
+        label: menuLabel("Paste"),
         role: "paste",
       },
       {
         type: "separator",
       },
       {
-        label: "Select All",
+        label: menuLabel("Select All"),
         role: "selectAll",
       },
     ]);

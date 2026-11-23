@@ -1,3 +1,4 @@
+import { i18n } from "@/i18n/i18next";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { useState, useCallback, useMemo, useRef, type RefObject } from "react";
 import { View, Text, Pressable, type PressableStateCallbackType } from "react-native";
@@ -212,7 +213,7 @@ function QuestionNavButton({
   return (
     <Pressable
       accessibilityRole="tab"
-      accessibilityLabel={`Question ${index + 1} of ${total}`}
+      accessibilityLabel={i18n.t("conversationCopy.questionIndex", { current: index + 1, total })}
       accessibilityState={accessibilityState}
       aria-selected={isActive}
       testID={`question-form-question-nav-${index + 1}`}
@@ -452,9 +453,9 @@ export function QuestionFormCard({ permission, onRespond, isResponding }: Questi
     }
     onRespond({
       behavior: "deny",
-      message: "Dismissed by user",
+      message: t("conversationCopy.dismissed"),
     });
-  }, [questions, onRespond, otherTexts, permission.request.input, selections]);
+  }, [t, questions, onRespond, otherTexts, permission.request.input, selections]);
 
   const handleSelectQuestion = useCallback((index: number) => {
     setActiveQuestionIndex(index);

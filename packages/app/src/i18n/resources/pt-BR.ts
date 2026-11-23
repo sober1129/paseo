@@ -2,6 +2,19 @@ import { en, type TranslationResources } from "./en";
 import { pluginSettings } from "./plugin-settings";
 
 export const ptBR: TranslationResources = {
+  schedules: en.schedules,
+  scheduleCadence: en.scheduleCadence,
+  sidebarCopy: en.sidebarCopy,
+  hostPicker: en.hostPicker,
+  sessionsPage: en.sessionsPage,
+  workspaceCopy: en.workspaceCopy,
+  hostSettingsCopy: en.hostSettingsCopy,
+  diagnosticCopy: en.diagnosticCopy,
+  pluginCopy: en.pluginCopy,
+  conversationCopy: en.conversationCopy,
+  addProject: en.addProject,
+  timeCopy: en.timeCopy,
+  scheduleBinding: en.scheduleBinding,
   sharedHostSettings: en.sharedHostSettings,
   homeOverview: en.homeOverview,
   executionDiagnostics: en.executionDiagnostics,
@@ -219,6 +232,7 @@ export const ptBR: TranslationResources = {
       select: "Selecionar provedor do agente",
     },
     thinking: {
+      levels: en.agentControls.thinking.levels,
       title: "Raciocínio",
       unknown: "Desconhecido",
       extraHigh: "Extra alto",
@@ -228,13 +242,34 @@ export const ptBR: TranslationResources = {
     model: {
       unknown: "Modelo desconhecido",
     },
+    goal: {
+      title: "Objetivo",
+      objective: "Descrição",
+      placeholder: "Descreva o objetivo a alcançar",
+      set: "Definir objetivo",
+      pause: "Pausar",
+      resume: "Retomar",
+      clear: "Limpar objetivo",
+      reserved: "Digite um objetivo, não um comando.",
+      resultHint: "Os resultados aparecem na conversa.",
+    },
     features: {
+      normalSpeedHint: "Velocidade padrão",
+      fastSpeedHint: "Responde mais rápido e pode consumir mais da sua cota.",
+      ultrafastSpeedHint: "As respostas mais rápidas para tarefas sensíveis à latência.",
+      speed: "Velocidade",
+      normalSpeed: "Normal",
+      fastSpeed: "Rápida",
+      ultrafastSpeed: "Ultrarrápida",
+      selectSpeed: "Selecionar velocidade",
+      togglePlan: "Alternar modo de planejamento",
       title: "Recursos",
       open: "Abrir recursos do agente",
       on: "Ativado",
       off: "Desativado",
     },
     mode: {
+      codexLabels: en.agentControls.mode.codexLabels,
       title: "Modo",
       searchPlaceholder: "Buscar modos...",
       selectWithValue: "Selecionar modo do agente ({{value}})",
@@ -1291,6 +1326,7 @@ export const ptBR: TranslationResources = {
       openProjectSettings: "Abrir configurações do projeto",
     },
     project: {
+      chatCount: "Conversas: {{count}}",
       actions: {
         menu: "Ações do projeto",
         openSettings: "Abrir configurações do projeto",
@@ -1683,6 +1719,7 @@ export const ptBR: TranslationResources = {
     },
   },
   modelSelector: {
+    detailsFor: en.modelSelector.detailsFor,
     title: "Selecionar provedor",
     selectModel: "Selecionar modelo",
     selectedModel: "Selecionar modelo ({{model}})",

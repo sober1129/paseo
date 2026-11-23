@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import {
   useCallback,
   useEffect,
@@ -45,9 +46,13 @@ type FormState =
   | { mode: "create" }
   | { mode: "edit"; serverId: string; schedule: ScheduleSummary };
 
-const STATUS_FILTER_OPTIONS: { value: ScheduleBucket; label: string; testID: string }[] = [
-  { value: "runnable", label: "Active", testID: "schedules-filter-active" },
-  { value: "ended", label: "Ended", testID: "schedules-filter-ended" },
+const STATUS_FILTER_OPTIONS: {
+  value: ScheduleBucket;
+  labelKey: "scheduleBinding.active" | "conversation.ended";
+  testID: string;
+}[] = [
+  { value: "runnable", labelKey: "scheduleBinding.active", testID: "schedules-filter-active" },
+  { value: "ended", labelKey: "conversation.ended", testID: "schedules-filter-ended" },
 ];
 
 const EMPTY_SCHEDULES: AggregatedSchedule[] = [];
@@ -63,6 +68,7 @@ export function SchedulesScreen(): ReactElement {
 }
 
 function SchedulesScreenContent(): ReactElement {
+  const { t } = useTranslation();
   const { loadState, hostErrors, isError, refetch } = useSchedules();
   const schedules = loadState.status === "loaded" ? loadState.data : EMPTY_SCHEDULES;
   const { agents } = useAggregatedAgents({ includeArchived: true });
@@ -165,7 +171,7 @@ function SchedulesScreenContent(): ReactElement {
 
   return (
     <View style={styles.container}>
-      <MenuHeader title="Schedules" />
+      <MenuHeader title={t("sidebar.sections.schedules")} />
       <SchedulesScreenBody
         rows={visibleRows}
         loadState={loadState}
@@ -221,6 +227,16 @@ function SchedulesScreenBody({
   onCreate: () => void;
   onEdit: (schedule: AggregatedSchedule) => void;
 }): ReactElement {
+  const { t } = useTranslation();
+  const statusOptions = useMemo(
+    () =>
+      STATUS_FILTER_OPTIONS.map(({ value, testID, labelKey }) => ({
+        value,
+        testID,
+        label: t(labelKey),
+      })),
+    [t],
+  );
   const bodyState = resolveSchedulesScreenBodyState({ loadState, showLoadError });
 
   if (bodyState.kind === "loading") {
@@ -234,9 +250,9 @@ function SchedulesScreenBody({
   if (bodyState.kind === "load-error") {
     return (
       <View style={styles.centered}>
-        <Text style={styles.message}>Unable to load schedules</Text>
+        <Text style={styles.message}>{t("schedules.loadFailed")}</Text>
         <Button variant="ghost" onPress={onRetry} testID="schedules-retry">
-          Try again
+          {t("settings.project.actions.tryAgain")}
         </Button>
       </View>
     );
@@ -280,7 +296,7 @@ function SchedulesScreenBody({
             size="sm"
             value={statusFilter}
             onValueChange={onStatusFilterChange}
-            options={STATUS_FILTER_OPTIONS}
+            options={statusOptions}
             testID="schedules-status-filter"
           />
         </View>
@@ -291,7 +307,7 @@ function SchedulesScreenBody({
           size="sm"
           testID="schedules-new"
         >
-          New schedule
+          {t("schedules.newSchedule")}
         </Button>
       </View>
       <ScrollView
@@ -315,39 +331,42 @@ function SchedulesEmptyState({
   onCreate: () => void;
   testID?: string;
 }): ReactElement {
+  const { t } = useTranslation();
   return (
     <View style={styles.emptyState} testID={testID}>
       <CalendarClock size={styles.emptyIcon.width} color={styles.emptyIcon.color} />
       <View style={styles.emptyTextStack}>
-        <Text style={styles.emptyTitle}>No active schedules</Text>
-        <Text style={styles.emptyDescription}>Schedules run agents on a cadence.</Text>
-        <ExternalLink href="https://paseo.sh/docs/schedules" label="See docs" />
+        <Text style={styles.emptyTitle}>{t("schedules.noActive")}</Text>
+        <Text style={styles.emptyDescription}>{t("schedules.howSchedulesWork")}</Text>
+        <ExternalLink href="https://paseo.sh/docs/schedules" label={t("schedules.docs")} />
       </View>
       <Button variant="outline" leftIcon={Plus} onPress={onCreate} testID="schedules-empty-new">
-        New schedule
+        {t("schedules.newSchedule")}
       </Button>
     </View>
   );
 }
 
 function SchedulesEndedEmptyState(): ReactElement {
+  const { t } = useTranslation();
   return (
     <View style={styles.filterEmpty}>
       <View style={styles.endedEmptyState}>
         <CalendarClock size={styles.emptyIcon.width} color={styles.emptyIcon.color} />
-        <Text style={styles.emptyTitle}>No ended schedules</Text>
+        <Text style={styles.emptyTitle}>{t("schedules.noEnded")}</Text>
       </View>
     </View>
   );
 }
 
 function ScheduleHostErrorsBanner({ errors }: { errors: ScheduleHostError[] }): ReactElement {
+  const { t } = useTranslation();
   return (
     <View style={styles.errorsBannerWrap}>
       <View style={styles.errorsBanner} testID="schedules-host-errors">
         {errors.map((error) => (
           <Text key={error.serverId} style={styles.errorsBannerText}>
-            {`${error.serverName}: Could not load schedules`}
+            {t("schedules.hostError", { host: error.serverName })}
           </Text>
         ))}
       </View>

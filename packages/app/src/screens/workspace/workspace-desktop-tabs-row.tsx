@@ -1,3 +1,4 @@
+import { ConversationScheduleAction } from "./conversation-schedule";
 import { useWorkspaceFilePanelToggle } from "./workspace-file-panel-context";
 import { useWorkspaceTeamMenu } from "./workspace-team-menu";
 import { useActiveWorkspaceSelection } from "@/stores/navigation-active-workspace-store";
@@ -1440,6 +1441,10 @@ function ResolvedWorkspaceDesktopTabsRow({
           rightStyle={tabScrollBoundary.rightShadeStyle}
         />
       </View>
+      <ConversationScheduleAction
+        serverId={normalizedServerId}
+        target={tabs.find((entry) => entry.isActive)?.tab.target}
+      />
       <PaneMemberHeader
         serverId={normalizedServerId}
         workspaceId={normalizedWorkspaceId}

@@ -20,5 +20,6 @@ export interface ZoomableViewportProps {
   onPressOutsideContent?: () => void;
   style?: StyleProp<ViewStyle>;
   testID?: string;
+  allowVerticalScroll?: boolean;
   wheelActivation?: "always" | "modifier";
 }

@@ -1,3 +1,4 @@
+import { i18n } from "@/i18n/i18next";
 import { useCallback, useEffect, useMemo, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import type {
@@ -59,10 +60,10 @@ function getOpenAccessibilityLabel(
     return t("composer.attachments.openBrowserElement");
   }
   if (isPullRequestContextAttachment(attachment)) {
-    return "Open context attachment";
+    return i18n.t("conversationCopy.openContext");
   }
   if (attachment.kind === "chat_history") {
-    return "Open chat history attachment";
+    return i18n.t("conversationCopy.openHistory");
   }
   return t("composer.attachments.openReview");
 }
@@ -75,10 +76,10 @@ function getRemoveAccessibilityLabel(
     return t("composer.attachments.removeBrowserElement");
   }
   if (isPullRequestContextAttachment(attachment)) {
-    return "Remove context attachment";
+    return i18n.t("conversationCopy.removeContext");
   }
   if (attachment.kind === "chat_history") {
-    return "Remove chat history attachment";
+    return i18n.t("conversationCopy.removeHistory");
   }
   return t("composer.attachments.removeReview");
 }

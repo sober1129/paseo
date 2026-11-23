@@ -23,6 +23,7 @@ import {
   AlertTriangle,
   Check,
   ChevronRight,
+  Info,
   Pencil,
   Plus,
   Search,
@@ -33,9 +34,10 @@ import {
   AgentProfileGlyph,
   type AgentProfilePicker,
   type AgentProfilePickerRow as AgentProfilePickerRowModel,
-  type AgentProfileSeed,
 } from "@/agent-profiles";
-import type { SheetHeader } from "@/components/adaptive-modal-sheet";
+import { AdaptiveModalSheet, type SheetHeader } from "@/components/adaptive-modal-sheet";
+import { HoverCard, HoverCardTrigger, HoverCardContent } from "@/components/ui/hover-card";
+import { formatThinkingOptionLabel } from "@/agent-controls/labels";
 import { Button } from "@/components/ui/button";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -69,6 +71,7 @@ const DESKTOP_PROVIDER_VIEW_BASE_HEIGHT = 80;
 const DESKTOP_MODEL_ROW_HEIGHT = 40;
 
 const ThemedAlertTriangle = withUnistyles(AlertTriangle);
+const ThemedInfo = withUnistyles(Info);
 const ThemedCheck = withUnistyles(Check);
 const ThemedChevronRight = withUnistyles(ChevronRight);
 const ThemedLoadingSpinner = withUnistyles(LoadingSpinner);
@@ -183,7 +186,6 @@ interface ModelBrowserProps {
   /** Applying a profile resolves the pick and dismisses, exactly like a model row. */
   onApplyProfile?: (profileId: string) => void;
   onEditProfiles?: () => void;
-  onCreateProfile?: (seed: AgentProfileSeed) => void;
   onEditProfile?: (profileId: string) => void;
   onRetryProvider?: (provider: AgentProvider) => void;
   isRetryingProvider?: boolean;
@@ -661,6 +663,43 @@ function ModelRowProfileAction({
   );
 }
 
+function ModelDetails({ row }: { row: ProviderSelectionModelRow }) {
+  const { t, i18n } = useTranslation();
+  return (
+    <View style={styles.detailBody}>
+      <Text selectable style={styles.detailId}>
+        {row.providerLabel} · {row.modelId}
+        {row.isDefault ? ` · ${t("modelSelector.defaultModel")}` : ""}
+      </Text>
+      {row.description && row.description !== row.modelId && (
+        <Text selectable style={styles.detailText}>
+          {row.description}
+        </Text>
+      )}
+      {!!row.thinkingOptions?.length && (
+        <Text style={styles.detailText}>
+          {t("agentControls.thinking.title")} ·{" "}
+          {row.thinkingOptions
+            .map((option) => {
+              const label = formatThinkingOptionLabel(option);
+              return option.id === row.defaultThinkingOptionId ||
+                (!row.defaultThinkingOptionId && option.isDefault)
+                ? `${label} (${t("modelSelector.defaultModel")})`
+                : label;
+            })
+            .join(" / ")}
+        </Text>
+      )}
+      {row.contextWindowMaxTokens != null && (
+        <Text style={styles.detailText}>
+          {t("contextWindow.title")} · {row.contextWindowMaxTokens.toLocaleString(i18n.language)}{" "}
+          tokens
+        </Text>
+      )}
+    </View>
+  );
+}
+
 function ModelRow({
   row,
   serverId,
@@ -668,7 +707,6 @@ function ModelRow({
   showProviderLabel = false,
   onPress,
   profiledRows,
-  onCreateProfile,
   onEditProfile,
   onEditProfiles,
 }: {
@@ -678,11 +716,13 @@ function ModelRow({
   showProviderLabel?: boolean;
   onPress: () => void;
   profiledRows: AgentProfilePickerRowModel[];
-  onCreateProfile?: (seed: AgentProfileSeed) => void;
   onEditProfile?: (profileId: string) => void;
   onEditProfiles?: () => void;
 }) {
   const { t } = useTranslation();
+  const compact = useIsCompactFormFactor();
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const compactDetails = !!row.modelId && (compact || isNative);
   const [isHovered, setIsHovered] = useState(false);
   const leadingSlot = useMemo(
     () => <ModelProviderGlyph provider={row.provider} serverId={serverId} size={ICON_SIZE.sm} />,
@@ -691,14 +731,6 @@ function ModelRow({
 
   const description = showProviderLabel ? buildProviderQualifiedDescription(row) : row.description;
   const primary = profiledRows[profiledRows.length - 1];
-
-  const handleCreateProfile = useCallback(() => {
-    onCreateProfile?.({
-      provider: row.provider,
-      modelId: row.modelId,
-      name: row.modelLabel,
-    });
-  }, [onCreateProfile, row.modelId, row.modelLabel, row.provider]);
 
   const handleEditProfile = useCallback(() => {
     onEditProfile?.(primary.id);
@@ -712,24 +744,7 @@ function ModelRow({
   const handlePointerLeave = useCallback(() => setIsHovered(false), []);
 
   const profileAction = useMemo(() => {
-    if (row.modelId.length === 0) {
-      return null;
-    }
-    if (profiledRows.length === 0) {
-      if (!onCreateProfile) {
-        return null;
-      }
-      return (
-        <ModelRowProfileAction
-          hovered={isHovered}
-          onPress={handleCreateProfile}
-          label={t("modelSelector.createProfileFromModel")}
-          testID={`model-create-profile-${row.provider}-${row.modelId}`}
-        >
-          <ThemedPlus size={ICON_SIZE.xs} uniProps={foregroundMutedMapping} />
-        </ModelRowProfileAction>
-      );
-    }
+    if (!row.modelId || !profiledRows.length) return null;
     if (profiledRows.length === 1) {
       if (!onEditProfile) {
         return null;
@@ -759,11 +774,9 @@ function ModelRow({
       </ModelRowProfileAction>
     );
   }, [
-    handleCreateProfile,
     handleEditProfile,
     handleEditProfiles,
     isHovered,
-    onCreateProfile,
     onEditProfile,
     onEditProfiles,
     primary,
@@ -782,7 +795,7 @@ function ModelRow({
     [],
   );
 
-  return (
+  const rowElement = (
     <View
       style={[styles.modelRowHoverBoundary, styles.browserModelRow]}
       onPointerEnter={handlePointerEnter}
@@ -812,18 +825,60 @@ function ModelRow({
                 <ThemedCheck size={ICON_SIZE.sm} uniProps={foregroundMutedMapping} />
               ) : null}
             </View>
+            {compactDetails && <View style={styles.rowIconButton} />}
             {profileAction ? <View style={styles.rowIconButton} /> : null}
           </View>
         </View>
       </ModelBrowserPressable>
       {/* The row renders a <button> on web, so its profile action sits beside it,
           over the slot reserved above, rather than inside it. */}
-      {profileAction ? (
+      {profileAction || compactDetails ? (
         <View style={styles.modelRowProfileActionSlot} pointerEvents="box-none">
+          {compactDetails && (
+            <ModelBrowserPressable
+              style={styles.detailsButton}
+              accessibilityLabel={t("modelSelector.detailsFor", { model: row.modelLabel })}
+              onPress={() => setDetailsOpen(true)}
+              testID={`model-info-${row.provider}-${row.modelId}`}
+            >
+              <ThemedInfo size={ICON_SIZE.sm} uniProps={foregroundMutedMapping} />
+            </ModelBrowserPressable>
+          )}
           {profileAction}
         </View>
       ) : null}
     </View>
+  );
+  if (!row.modelId) return rowElement;
+  if (compactDetails)
+    return (
+      <>
+        {rowElement}
+        {detailsOpen && (
+          <AdaptiveModalSheet
+            visible
+            onClose={() => setDetailsOpen(false)}
+            header={{ title: row.modelLabel }}
+            testID="model-detail-sheet"
+          >
+            <ModelDetails row={row} />
+          </AdaptiveModalSheet>
+        )}
+      </>
+    );
+  return (
+    <HoverCard>
+      <HoverCardTrigger>{rowElement}</HoverCardTrigger>
+      <HoverCardContent
+        placement="right"
+        alignment="start"
+        style={styles.detailCard}
+        testID="model-detail-card"
+      >
+        <Text style={styles.detailHeading}>{row.modelLabel}</Text>
+        <ModelDetails row={row} />
+      </HoverCardContent>
+    </HoverCard>
   );
 }
 
@@ -834,7 +889,6 @@ function SelectableModelRow({
   showProviderLabel,
   onSelect,
   profiledRows,
-  onCreateProfile,
   onEditProfile,
   onEditProfiles,
 }: {
@@ -844,7 +898,6 @@ function SelectableModelRow({
   showProviderLabel?: boolean;
   onSelect: (provider: string, modelId: string) => void;
   profiledRows: AgentProfilePickerRowModel[];
-  onCreateProfile?: (seed: AgentProfileSeed) => void;
   onEditProfile?: (profileId: string) => void;
   onEditProfiles?: () => void;
 }) {
@@ -859,7 +912,6 @@ function SelectableModelRow({
       showProviderLabel={showProviderLabel}
       onPress={handlePress}
       profiledRows={profiledRows}
-      onCreateProfile={onCreateProfile}
       onEditProfile={onEditProfile}
       onEditProfiles={onEditProfiles}
     />
@@ -1145,7 +1197,6 @@ function ModelRowList({
   header,
   scrolling,
   profiledLookup,
-  onCreateProfile,
   onEditProfile,
   onEditProfiles,
 }: {
@@ -1158,7 +1209,6 @@ function ModelRowList({
   header?: React.ReactElement;
   scrolling: "sheet" | "independent";
   profiledLookup: Map<string, AgentProfilePickerRowModel[]>;
-  onCreateProfile?: (seed: AgentProfileSeed) => void;
   onEditProfile?: (profileId: string) => void;
   onEditProfiles?: () => void;
 }) {
@@ -1172,7 +1222,6 @@ function ModelRowList({
         showProviderLabel={showProviderLabel}
         onSelect={onSelect}
         profiledRows={profiledLookup.get(`${item.provider}:${item.modelId}`) ?? []}
-        onCreateProfile={onCreateProfile}
         onEditProfile={onEditProfile}
         onEditProfiles={onEditProfiles}
       />
@@ -1180,7 +1229,6 @@ function ModelRowList({
     [
       onEditProfile,
       onEditProfiles,
-      onCreateProfile,
       onSelect,
       profiledLookup,
       selectedModel,
@@ -1269,7 +1317,6 @@ function ProviderModelBrowserContent({
   onSelect,
   onApplyProfile,
   onEditProfiles,
-  onCreateProfile,
   onEditProfile,
   profiledLookup,
   showProfilesSection = true,
@@ -1287,7 +1334,6 @@ function ProviderModelBrowserContent({
   onSelect: (provider: string, modelId: string) => void;
   onApplyProfile?: (profileId: string) => void;
   onEditProfiles?: () => void;
-  onCreateProfile?: (seed: AgentProfileSeed) => void;
   onEditProfile?: (profileId: string) => void;
   profiledLookup: Map<string, AgentProfilePickerRowModel[]>;
   showProfilesSection?: boolean;
@@ -1364,7 +1410,6 @@ function ProviderModelBrowserContent({
       header={profileHeader}
       scrolling={scrolling}
       profiledLookup={profiledLookup}
-      onCreateProfile={onCreateProfile}
       onEditProfile={onEditProfile}
       onEditProfiles={onEditProfiles}
     />
@@ -1383,7 +1428,6 @@ function ModelBrowserContent({
   onSelect,
   onApplyProfile,
   onEditProfiles,
-  onCreateProfile,
   onEditProfile,
   onDrillDown,
   onRetryProvider,
@@ -1430,7 +1474,6 @@ function ModelBrowserContent({
         onSelect={onSelect}
         onApplyProfile={onApplyProfile}
         onEditProfiles={onEditProfiles}
-        onCreateProfile={onCreateProfile}
         onEditProfile={onEditProfile}
         profiledLookup={profiledLookup}
         showProfilesSection={showProfilesSection}
@@ -1463,7 +1506,6 @@ function ModelBrowserContent({
         showProviderLabel
         scrolling={scrolling}
         profiledLookup={profiledLookup}
-        onCreateProfile={onCreateProfile}
         onEditProfile={onEditProfile}
         onEditProfiles={onEditProfiles}
       />
@@ -1522,7 +1564,6 @@ export function ModelBrowser({
   onSelect,
   onApplyProfile,
   onEditProfiles,
-  onCreateProfile,
   onEditProfile,
   onRetryProvider,
   isRetryingProvider = false,
@@ -1544,7 +1585,6 @@ export function ModelBrowser({
       onSelect={onSelect}
       onApplyProfile={onApplyProfile}
       onEditProfiles={onEditProfiles}
-      onCreateProfile={onCreateProfile}
       onEditProfile={onEditProfile}
       onDrillDown={state.drillDown}
       onRetryProvider={onRetryProvider}
@@ -1597,10 +1637,23 @@ const styles = StyleSheet.create((theme) => ({
     paddingVertical: theme.spacing[2],
     minHeight: 36,
   },
+  detailCard: { width: 320, maxWidth: "90%", padding: theme.spacing[3], gap: theme.spacing[2] },
+  detailBody: { gap: theme.spacing[2] },
+  detailId: { color: theme.colors.foregroundMuted, fontSize: theme.fontSize.sm },
+  detailText: { color: theme.colors.foreground, fontSize: theme.fontSize.sm },
+  detailHeading: {
+    color: theme.colors.foreground,
+    fontSize: theme.fontSize.base,
+    fontWeight: theme.fontWeight.semibold,
+  },
+  detailsButton: { width: 24, height: 32, alignItems: "center", justifyContent: "center" },
   modelRowHoverBoundary: {
     position: "relative",
   },
   modelRowProfileActionSlot: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: theme.spacing[1],
     position: "absolute",
     top: 0,
     bottom: 0,

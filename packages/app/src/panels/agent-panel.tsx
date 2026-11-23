@@ -1,3 +1,4 @@
+import { i18n } from "@/i18n/i18next";
 import { useModelHostContext } from "@/screens/workspace/model-host-context";
 import { useConversationHistory } from "@/screens/workspace/conversation-history-context";
 import { ModelLimitNotice } from "./model-limit-notice";
@@ -266,7 +267,7 @@ function renderChatAgentNonReadyView(args: {
 
 function formatProviderLabel(provider: Agent["provider"]): string {
   if (!provider) {
-    return "Agent";
+    return i18n.t("workspace.tabs.fallback.agent");
   }
   return provider
     .split(/[-_\s]+/)
@@ -685,7 +686,7 @@ function AgentPanelBody({
         if (!result) {
           setLookupState({
             tag: "not_found",
-            message: `Agent not found: ${agentId}`,
+            message: i18n.t("workspaceCopy.agentMissing", { id: agentId }),
           });
           return;
         }
@@ -1056,7 +1057,7 @@ function ChatAgentContent({
           if (!result) {
             setMissingAgentState({
               kind: "not_found",
-              message: `Agent not found: ${agentId}`,
+              message: i18n.t("workspaceCopy.agentMissing", { id: agentId }),
             });
             return;
           }

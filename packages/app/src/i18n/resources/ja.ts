@@ -2,6 +2,19 @@ import { en, type TranslationResources } from "./en";
 import { pluginSettings } from "./plugin-settings";
 
 export const ja: TranslationResources = {
+  schedules: en.schedules,
+  scheduleCadence: en.scheduleCadence,
+  sidebarCopy: en.sidebarCopy,
+  hostPicker: en.hostPicker,
+  sessionsPage: en.sessionsPage,
+  workspaceCopy: en.workspaceCopy,
+  hostSettingsCopy: en.hostSettingsCopy,
+  diagnosticCopy: en.diagnosticCopy,
+  pluginCopy: en.pluginCopy,
+  conversationCopy: en.conversationCopy,
+  addProject: en.addProject,
+  timeCopy: en.timeCopy,
+  scheduleBinding: en.scheduleBinding,
   sharedHostSettings: en.sharedHostSettings,
   homeOverview: en.homeOverview,
   executionDiagnostics: en.executionDiagnostics,
@@ -216,6 +229,7 @@ export const ja: TranslationResources = {
       select: "エージェントプロバイダーを選択",
     },
     thinking: {
+      levels: en.agentControls.thinking.levels,
       title: "思考",
       unknown: "不明",
       extraHigh: "非常に高い",
@@ -225,13 +239,34 @@ export const ja: TranslationResources = {
     model: {
       unknown: "不明なモデル",
     },
+    goal: {
+      title: "目標",
+      objective: "目標の内容",
+      placeholder: "達成したい目標を入力",
+      set: "目標を設定",
+      pause: "一時停止",
+      resume: "再開",
+      clear: "目標を解除",
+      reserved: "操作コマンドではなく目標を入力してください。",
+      resultHint: "操作結果は会話に表示されます。",
+    },
     features: {
+      normalSpeedHint: "既定の速度",
+      fastSpeedHint: "応答が速くなり、使用量が増えることがあります。",
+      ultrafastSpeedHint: "応答時間を重視するタスク向けの最速の応答。",
+      speed: "速度",
+      normalSpeed: "標準",
+      fastSpeed: "高速",
+      ultrafastSpeed: "超高速",
+      selectSpeed: "速度を選択",
+      togglePlan: "計画モードを切り替え",
       title: "機能",
       open: "エージェント機能を開く",
       on: "オン",
       off: "オフ",
     },
     mode: {
+      codexLabels: en.agentControls.mode.codexLabels,
       title: "モード",
       searchPlaceholder: "モードを検索...",
       selectWithValue: "エージェントモードを選択（{{value}}）",
@@ -1275,6 +1310,7 @@ export const ja: TranslationResources = {
       openProjectSettings: "プロジェクト設定を開く",
     },
     project: {
+      chatCount: "チャット {{count}} 件",
       actions: {
         menu: "プロジェクトアクション",
         openSettings: "プロジェクト設定を開く",
@@ -1665,6 +1701,7 @@ export const ja: TranslationResources = {
     },
   },
   modelSelector: {
+    detailsFor: en.modelSelector.detailsFor,
     title: "プロバイダーを選択",
     selectModel: "モデルを選択",
     selectedModel: "モデルを選択（{{model}}）",

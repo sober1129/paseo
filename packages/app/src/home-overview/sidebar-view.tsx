@@ -1,20 +1,31 @@
+import { useSessionTitleStyle } from "./session-colors";
 import { FavoriteButton, useFavorites } from "./favorites";
 import { favoriteKey, type Favorite } from "@/hosts/shared-favorites";
 import { Button } from "@/components/ui/button";
-import { isNative } from "@/constants/platform";
-import { Folder, Globe, X } from "lucide-react-native";
-import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
-import { useSessionStore } from "@/stores/session-store";
+import { AdaptiveRenameModal } from "@/components/rename-modal";
+import { useHostRuntimeClient } from "@/runtime/host-runtime";
+import { isNative, isWeb } from "@/constants/platform";
+import { X } from "lucide-react-native";
+import { SessionHoverCard } from "@/components/session-hover-card";
 import { useDismissedSessions } from "./sidebar-dismissed";
 import { ResizeHandle } from "@/components/resize-handle";
 import { resolveActiveSessionHeight, useActiveSessionHeight } from "./sidebar-height";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactElement } from "react";
 import { useStableEvent } from "@/hooks/use-stable-event";
-import { FlatList, Pressable, Text, View, useWindowDimensions } from "react-native";
-import { StyleSheet, withUnistyles } from "react-native-unistyles";
+import {
+  AppState,
+  FlatList,
+  SectionList,
+  Pressable,
+  Text,
+  View,
+  useWindowDimensions,
+  type GestureResponderEvent,
+} from "react-native";
+import { StyleSheet } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
-import { todaySessions, type HomeSession } from "./model";
+import { groupSessionsByDate, recentSessions, type HomeSession } from "./model";
 
 export function ActiveSessionSidebarView({
   sessions,
@@ -36,10 +47,10 @@ export function ActiveSessionSidebarView({
   openSession(serverId: string, agentId: string): void;
 }) {
   const { t } = useTranslation();
-  const [tab, setTab] = useState<"today" | "favorites">("today");
-  const todayTabState = useMemo(() => ({ selected: tab === "today" }), [tab]);
+  const [tab, setTab] = useState<"recent" | "favorites">("recent");
+  const recentTabState = useMemo(() => ({ selected: tab === "recent" }), [tab]);
   const favoritesTabState = useMemo(() => ({ selected: tab === "favorites" }), [tab]);
-  const showToday = useStableEvent(() => setTab("today"));
+  const showRecent = useStableEvent(() => setTab("recent"));
   const showFavorites = useStableEvent(() => {
     setTab("favorites");
     void useFavorites.getState().refresh();
@@ -80,13 +91,16 @@ export function ActiveSessionSidebarView({
   useEffect(() => {
     const now = new Date();
     const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-    const timer = setTimeout(
-      () => setDay(new Date().toDateString()),
-      midnight.getTime() - now.getTime() + 50,
-    );
-    return () => clearTimeout(timer);
+    const refreshDay = () => setDay(new Date().toDateString());
+    const timer = setTimeout(refreshDay, midnight.getTime() - now.getTime() + 50);
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") refreshDay();
+    });
+    return () => {
+      clearTimeout(timer);
+      subscription.remove();
+    };
   }, [day]);
-  const active = useMemo(() => todaySessions(sessions, new Date(day)), [sessions, day]);
   const favoriteKeys = useMemo(() => new Set(favorites.map(favoriteKey)), [favorites]);
   const missingFavorites = useMemo(
     () =>
@@ -95,21 +109,22 @@ export function ActiveSessionSidebarView({
       ),
     [favorites, sessions],
   );
-  const visibleSessions = useMemo(
-    () =>
-      (tab === "today"
-        ? active
-        : sessions
-            .filter((row) => favoriteKeys.has(sessionKey(row)))
-            .sort((a, b) => b.agent.lastActivityAt.getTime() - a.agent.lastActivityAt.getTime())
-      ).filter(
-        (row) =>
-          (tab === "favorites" ||
-            !(dismissals.day === day && dismissals.hidden.includes(sessionKey(row)))) &&
-          (signalFilter === null || signalGroup(row.state) === signalGroup(signalFilter)),
-      ),
-    [active, signalFilter, dismissals, day, tab, sessions, favoriteKeys],
-  );
+  const visibleSessions = useMemo(() => {
+    const filtered = sessions.filter((row) => {
+      const included =
+        tab === "favorites"
+          ? favoriteKeys.has(sessionKey(row))
+          : !(dismissals.day === day && dismissals.hidden.includes(sessionKey(row)));
+      return (
+        included && (signalFilter === null || signalGroup(row.state) === signalGroup(signalFilter))
+      );
+    });
+    return tab === "recent"
+      ? recentSessions(filtered)
+      : filtered.sort(
+          (a, b) => b.agent.lastActivityAt.getTime() - a.agent.lastActivityAt.getTime(),
+        );
+  }, [signalFilter, dismissals, day, tab, sessions, favoriteKeys]);
   const empty = useMemo(() => {
     let message = t(tab === "favorites" ? "homeOverview.favoritesEmpty" : "homeOverview.empty");
     if (tab === "favorites" && missingFavorites.length) return null;
@@ -121,21 +136,11 @@ export function ActiveSessionSidebarView({
       tab === "favorites" ? (
         <View>
           {missingFavorites.map((entry) => (
-            <View key={favoriteKey(entry)} style={styles.unavailable}>
-              <View style={styles.unavailableText}>
-                <Text numberOfLines={1} style={styles.label}>
-                  {entry.title}
-                </Text>
-                <Text style={styles.label}>
-                  {entry.hostLabel} · {t("homeOverview.favoriteUnavailable")}
-                </Text>
-              </View>
-              <FavoriteButton {...entry} />
-            </View>
+            <UnavailableFavorite key={favoriteKey(entry)} entry={entry} />
           ))}
         </View>
       ) : null,
-    [tab, missingFavorites, t],
+    [tab, missingFavorites],
   );
   const handleOpenSession = useStableEvent((serverId: string, agentId: string) => {
     onBeforeNavigate?.();
@@ -159,12 +164,12 @@ export function ActiveSessionSidebarView({
         <View style={styles.tabs} accessibilityRole="tablist">
           <Pressable
             accessibilityRole="tab"
-            accessibilityState={todayTabState}
-            testID="sidebar-tab-today"
-            onPress={showToday}
-            style={[styles.tab, tab === "today" && styles.tabSelected]}
+            accessibilityState={recentTabState}
+            testID="sidebar-tab-recent"
+            onPress={showRecent}
+            style={[styles.tab, tab === "recent" && styles.tabSelected]}
           >
-            <Text style={styles.label}>{t("homeOverview.today")}</Text>
+            <Text style={styles.label}>{t("homeOverview.recent")}</Text>
           </Pressable>
           <Pressable
             accessibilityRole="tab"
@@ -195,16 +200,26 @@ export function ActiveSessionSidebarView({
           {favoritesError}
         </Text>
       )}
-      <FlatList
-        nestedScrollEnabled
-        data={visibleSessions}
-        extraData={`${selectedKey}:${tab}`}
-        style={styles.list}
-        keyExtractor={sessionKey}
-        ListEmptyComponent={empty}
-        ListFooterComponent={unavailableFavorites}
-        renderItem={renderItem}
-      />
+      {tab === "recent" ? (
+        <RecentSessionsList
+          sessions={visibleSessions}
+          day={day}
+          selectedKey={selectedKey}
+          empty={empty}
+          renderItem={renderItem}
+        />
+      ) : (
+        <FlatList
+          nestedScrollEnabled
+          data={visibleSessions}
+          extraData={`${selectedKey}:${tab}`}
+          style={styles.list}
+          keyExtractor={sessionKey}
+          ListEmptyComponent={empty}
+          ListFooterComponent={unavailableFavorites}
+          renderItem={renderItem}
+        />
+      )}
       {!compact && (
         <View style={styles.resizeBoundary}>
           <ResizeHandle
@@ -222,6 +237,90 @@ export function ActiveSessionSidebarView({
     </View>
   );
 }
+function RecentSessionsList({
+  sessions,
+  day,
+  selectedKey,
+  empty,
+  renderItem,
+}: {
+  sessions: readonly HomeSession[];
+  day: string;
+  selectedKey: string | null;
+  empty: ReactElement | null;
+  renderItem: (input: { item: HomeSession }) => ReactElement;
+}) {
+  const { t, i18n } = useTranslation();
+  const [visibleCount, setVisibleCount] = useState(30);
+  const sections = useMemo(
+    () => groupSessionsByDate(sessions.slice(0, visibleCount)),
+    [sessions, visibleCount],
+  );
+  const loadMore = useStableEvent(() => {
+    setVisibleCount((count) => (count < sessions.length ? count + 30 : count));
+  });
+  const renderHeader = useCallback(
+    ({ section }: { section: (typeof sections)[number] }) => (
+      <Text accessibilityRole="header" style={styles.dateHeader} testID="recent-date-header">
+        {section.key === day
+          ? t("agentList.dateSections.today")
+          : section.date.toLocaleDateString(i18n.language, {
+              year: section.date.getFullYear() === new Date(day).getFullYear() ? undefined : "numeric",
+              month: "long",
+              day: "numeric",
+            })}
+      </Text>
+    ),
+    [day, i18n.language, t],
+  );
+  const footer = useMemo(
+    () =>
+      visibleCount < sessions.length ? (
+        <Button variant="ghost" size="sm" onPress={loadMore} testID="recent-load-more">
+          {t("sessions.actions.loadMore")}
+        </Button>
+      ) : null,
+    [visibleCount, sessions.length, loadMore, t],
+  );
+  return (
+    <SectionList
+      testID="recent-sessions-list"
+      nestedScrollEnabled
+      sections={sections}
+      extraData={`${selectedKey}:${day}`}
+      style={styles.list}
+      keyExtractor={sessionKey}
+      renderItem={renderItem}
+      renderSectionHeader={renderHeader}
+      stickySectionHeadersEnabled
+      initialNumToRender={30}
+      maxToRenderPerBatch={30}
+      onEndReached={loadMore}
+      onEndReachedThreshold={0.3}
+      ListEmptyComponent={empty}
+      ListFooterComponent={footer}
+    />
+  );
+}
+
+function UnavailableFavorite({ entry }: { entry: Favorite }) {
+  const titleStyle = useSessionTitleStyle(entry.serverId, entry.agentId);
+  const { t } = useTranslation();
+  return (
+    <View style={styles.unavailable}>
+      <View style={styles.unavailableText}>
+        <Text numberOfLines={1} style={[styles.label, titleStyle]}>
+          {entry.title}
+        </Text>
+        <Text style={styles.label}>
+          {entry.hostLabel} · {t("homeOverview.favoriteUnavailable")}
+        </Text>
+      </View>
+      <FavoriteButton {...entry} />
+    </View>
+  );
+}
+
 const sessionKey = (row: HomeSession) => JSON.stringify([row.agent.serverId, row.agent.id]);
 const rowStyle = ({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) => [
   styles.row,
@@ -262,7 +361,21 @@ function ActiveSessionRow({
     () => ({ selected: sessionSelected }),
     [sessionSelected],
   );
-  const open = useStableEvent(() => openSession(item.agent.serverId, item.agent.id));
+  const titleStyle = useSessionTitleStyle(item.agent.serverId, item.agent.id);
+  const client = useHostRuntimeClient(item.agent.serverId);
+  const [editing, setEditing] = useState(false);
+  const closeRename = useStableEvent(() => setEditing(false));
+  const saveName = useStableEvent(async (value: string) => {
+    if (!client) throw new Error("Host disconnected");
+    await client.updateAgent(item.agent.id, { name: value.trim() });
+  });
+  const open = useStableEvent((event: GestureResponderEvent) => {
+    if (isWeb && client && "detail" in event.nativeEvent && event.nativeEvent.detail === 2) {
+      setEditing(true);
+      return;
+    }
+    openSession(item.agent.serverId, item.agent.id);
+  });
   const pressableStyle = useStableEvent((state: Parameters<typeof rowStyle>[0]) => [
     rowStyle(state),
     compact && styles.compactRow,
@@ -270,47 +383,46 @@ function ActiveSessionRow({
   ]);
   return (
     <View style={styles.rowContainer} onPointerEnter={enter} onPointerLeave={leave}>
-      <HoverCard disabled={compact}>
-        <HoverCardTrigger>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`${item.agent.serverLabel} · ${item.agent.title || item.agent.provider} · ${t(`homeOverview.state.${item.state}`)}`}
-            testID={`sidebar-active-session-${item.agent.serverId}-${item.agent.id}`}
-            accessibilityState={sessionAccessibilityState}
-            onPress={open}
-            onFocus={focus}
-            onBlur={blur}
-            style={pressableStyle}
-          >
-            <View style={styles.line}>
-              <Text
-                numberOfLines={1}
-                ellipsizeMode="tail"
-                style={styles.title}
-                testID="sidebar-active-title"
-              >
-                {item.agent.title || item.agent.provider}
-              </Text>
-              <Text
-                numberOfLines={1}
-                ellipsizeMode="tail"
-                style={styles.meta}
-                testID="sidebar-active-host"
-              >
-                {item.agent.serverLabel}
-              </Text>
-            </View>
-          </Pressable>
-        </HoverCardTrigger>
-        <HoverCardContent
-          placement="right"
-          alignment="start"
-          style={styles.sessionCard}
-          testID="sidebar-session-hover-card"
+      <SessionHoverCard
+        disabled={compact || editing}
+        agentId={item.agent.id}
+        title={item.agent.title || item.agent.provider}
+        serverId={item.agent.serverId}
+        hostLabel={item.agent.serverLabel}
+        workspaceId={item.agent.workspaceId}
+        cwd={item.agent.cwd}
+        lastActivityAt={item.agent.lastActivityAt}
+      >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${item.agent.serverLabel} · ${item.agent.title || item.agent.provider} · ${t(`homeOverview.state.${item.state}`)}`}
+          testID={`sidebar-active-session-${item.agent.serverId}-${item.agent.id}`}
+          accessibilityState={sessionAccessibilityState}
+          onPress={open}
+          onFocus={focus}
+          onBlur={blur}
+          style={pressableStyle}
         >
-          <SessionHoverDetails item={item} />
-        </HoverCardContent>
-      </HoverCard>
+          <View style={styles.line}>
+            <Text
+              numberOfLines={1}
+              ellipsizeMode="tail"
+              style={[styles.title, titleStyle]}
+              testID="sidebar-active-title"
+            >
+              {item.agent.title || item.agent.provider}
+            </Text>
+            <Text
+              numberOfLines={1}
+              ellipsizeMode="tail"
+              style={styles.meta}
+              testID="sidebar-active-host"
+            >
+              {item.agent.serverLabel}
+            </Text>
+          </View>
+        </Pressable>
+      </SessionHoverCard>
       <View
         style={[
           styles.removeSlot,
@@ -333,7 +445,7 @@ function ActiveSessionRow({
                 size="xs"
                 variant="ghost"
                 leftIcon={X}
-                accessibilityLabel={t("homeOverview.removeToday", {
+                accessibilityLabel={t("homeOverview.removeRecent", {
                   name: item.agent.title || item.agent.provider,
                 })}
                 onPress={dismiss}
@@ -343,7 +455,7 @@ function ActiveSessionRow({
               />
             </TooltipTrigger>
             <TooltipContent side="right">
-              <Text>{t("homeOverview.removeTodayHint")}</Text>
+              <Text>{t("homeOverview.removeRecentHint")}</Text>
             </TooltipContent>
           </Tooltip>
         )}
@@ -369,50 +481,16 @@ function ActiveSessionRow({
           <Text>{t(`homeOverview.state.${item.state}`)}</Text>
         </TooltipContent>
       </Tooltip>
+      <AdaptiveRenameModal
+        visible={editing}
+        title={t("workspace.tabs.menu.renameAgent")}
+        initialValue={item.agent.title || item.agent.provider}
+        maxLength={200}
+        onClose={closeRename}
+        onSubmit={saveName}
+        testID="sidebar-active-rename-modal"
+      />
     </View>
-  );
-}
-const ThemedFolder = withUnistyles(Folder);
-const ThemedGlobe = withUnistyles(Globe);
-const cardIconColor = (theme: import("@/styles/theme").Theme) => ({
-  color: theme.colors.foregroundMuted,
-});
-
-function SessionHoverDetails({ item }: { item: HomeSession }) {
-  const { t, i18n } = useTranslation();
-  const workspace = useSessionStore((state) =>
-    state.sessions[item.agent.serverId]?.workspaces.get(item.agent.workspaceId ?? ""),
-  );
-  const workspaceName =
-    workspace?.projectCustomName ||
-    workspace?.projectDisplayName ||
-    workspace?.name ||
-    item.agent.cwd;
-  return (
-    <>
-      <View style={styles.cardHeading}>
-        <Text style={styles.cardTitle}>{item.agent.title || item.agent.provider}</Text>
-        <Text
-          style={styles.cardTime}
-          accessibilityLabel={`${t("homeOverview.lastActivity")}: ${item.agent.lastActivityAt.toLocaleString(i18n.language)}`}
-        >
-          {item.agent.lastActivityAt.toLocaleString(i18n.language, {
-            month: "numeric",
-            day: "numeric",
-            hour: "2-digit",
-            minute: "2-digit",
-          })}
-        </Text>
-      </View>
-      <View style={styles.cardInfo}>
-        <ThemedFolder size={16} uniProps={cardIconColor} />
-        <Text style={styles.cardText}>{workspaceName}</Text>
-      </View>
-      <View style={styles.cardInfo}>
-        <ThemedGlobe size={16} uniProps={cardIconColor} />
-        <Text style={styles.cardText}>{item.agent.serverLabel}</Text>
-      </View>
-    </>
   );
 }
 function signalGroup(state: HomeSession["state"]) {
@@ -438,27 +516,13 @@ function signalStyle(state: HomeSession["state"]) {
   }
 }
 const styles = StyleSheet.create((theme) => ({
-  sessionCard: {
-    width: 380,
-    maxWidth: "90%",
-    padding: theme.spacing[3],
-    gap: theme.spacing[2],
-    backgroundColor: theme.colors.surface1,
-    borderWidth: 1,
-    borderColor: theme.colors.borderAccent,
-    borderRadius: theme.borderRadius.lg,
+  dateHeader: {
+    paddingHorizontal: 18,
+    paddingVertical: 8,
+    fontSize: theme.fontSize.sm,
+    color: theme.colors.foregroundMuted,
+    backgroundColor: theme.colors.surfaceSidebar,
   },
-  cardHeading: { flexDirection: "row", alignItems: "flex-start", gap: theme.spacing[3] },
-  cardTitle: {
-    flex: 1,
-    minWidth: 0,
-    color: theme.colors.foreground,
-    fontSize: theme.fontSize.base,
-    fontWeight: theme.fontWeight.semibold,
-  },
-  cardTime: { color: theme.colors.foregroundMuted, fontSize: theme.fontSize.sm, flexShrink: 0 },
-  cardInfo: { flexDirection: "row", alignItems: "center", gap: theme.spacing[2] },
-  cardText: { flex: 1, minWidth: 0, color: theme.colors.foreground, fontSize: theme.fontSize.base },
   tabs: { flexDirection: "row", gap: 16 },
   tab: { paddingVertical: 6, borderBottomWidth: 2, borderBottomColor: "transparent" },
   tabSelected: { borderBottomColor: theme.colors.foreground },

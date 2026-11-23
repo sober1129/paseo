@@ -24,10 +24,9 @@ The branch must be a valid git ref: lowercase letters, numbers, hyphens, and sla
 The branch is generated directly from the prompt — it is NEVER derived from or slugified from the title.
 
 Title style:
-An actionable task label: requested operation + concrete target + strongest distinguishing anchor (sentence case, max 80 characters).
-Preserve explicit identifiers such as PR or issue numbers, file paths, packages, components, commands, and quoted names when they distinguish the task.
-Aim for about 4 words, but never drop a part needed to understand or distinguish the task.
-Example: "Refactor PR #2638 Playwright specs".
+Write a concise Chinese task title with at most 15 characters in total, counting punctuation, digits, Latin letters, and spaces.
+Focus on the requested operation and concrete target; retain essential project names or identifiers when they fit within the limit.
+Do not use a URL as the title. Do not add quotation marks around the title text.
 
 Branch style:
 A short task-shaped slug preserving the operation, target, and explicit identifier when present.
@@ -260,7 +259,7 @@ describe("generateBranchNameFromFirstAgentContext", () => {
     });
 
     expect(prompt).toContain("Title style:\nTitle in Spanish.");
-    expect(prompt).not.toContain("Aim for about 4 words");
+    expect(prompt).not.toContain("at most 15 characters");
     // Contract and branch style are not part of the title override.
     expect(prompt).toContain("Generate a title and a git branch name");
     expect(prompt).toContain("Branch style:\nA short task-shaped slug");
@@ -274,7 +273,7 @@ describe("generateBranchNameFromFirstAgentContext", () => {
 
     expect(prompt).toContain("Branch style:\nUse the prefix mb/.");
     expect(prompt).not.toContain("A short task-shaped slug");
-    expect(prompt).toContain("Aim for about 4 words");
+    expect(prompt).toContain("at most 15 characters");
   });
 
   test("the contract is never overridable by user instructions", async () => {

@@ -1599,10 +1599,10 @@ function PermissionRequestCard({
       handleResponse({
         behavior: "deny",
         selectedActionId: action.id,
-        message: "Denied by user",
+        message: t("conversationCopy.denied"),
       });
     },
-    [handleResponse],
+    [t, handleResponse],
   );
 
   const optionsContainerStyle = useMemo(

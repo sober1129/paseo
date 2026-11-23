@@ -102,12 +102,24 @@ export function AgentModeControl({
   }, [modeOptions, selectedModeId]);
 
   const Icon = getAgentModeIcon(provider, selectedMode?.id ?? "", providerDefinitions);
-  const iconColor = theme.colors.foregroundMuted;
-  const selectedModeLabel = selectedMode ? formatAgentModeLabel(selectedMode) : "";
+  const iconColor =
+    selectedMode?.id === "full-access"
+      ? theme.colors.palette.yellow[400]
+      : theme.colors.foregroundMuted;
+  const modeLabel = useCallback(
+    (mode: AgentMode) =>
+      provider === "codex"
+        ? t(`agentControls.mode.codexLabels.${mode.id}`, {
+            defaultValue: formatAgentModeLabel(mode),
+          })
+        : formatAgentModeLabel(mode),
+    [provider, t],
+  );
+  const selectedModeLabel = selectedMode ? modeLabel(selectedMode) : "";
 
   const allOptions = useMemo<ComboboxOption[]>(
-    () => modeOptions.map((m) => ({ id: m.id, label: formatAgentModeLabel(m) })),
-    [modeOptions],
+    () => modeOptions.map((m) => ({ id: m.id, label: modeLabel(m) })),
+    [modeOptions, modeLabel],
   );
   const options = useMemo<ComboboxOption[]>(() => {
     const q = normalizeSearchQuery(searchQuery);

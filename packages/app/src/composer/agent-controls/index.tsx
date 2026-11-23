@@ -1,3 +1,4 @@
+import { AgentGoalControl, type AgentGoalTarget } from "./goal-control";
 import { DesktopControlSlot, DesktopPermissionControl } from "./desktop-control-slot";
 import {
   memo,
@@ -28,6 +29,7 @@ import { Settings2 } from "lucide-react-native";
 import { getAgentFeatureIcon, ThinkingIcon } from "@/agent-controls/icons";
 import { formatThinkingOptionLabel } from "@/agent-controls/labels";
 import { ComboboxTrigger } from "@/components/ui/combobox-trigger";
+import { SPEED_FEATURE_ID } from "@/agent-controls/policy";
 import { CombinedModelSelector } from "@/components/combined-model-selector";
 import {
   buildProviderSelectorProviders,
@@ -58,6 +60,7 @@ import {
   getFeatureHighlightColor,
   isFeatureActive,
   getFeatureTooltip,
+  localizeAgentFeature,
   getAgentControlHintKey,
   resolveAgentModelSelection,
 } from "@/composer/agent-controls/utils";
@@ -87,14 +90,13 @@ import {
   useAgentProfileEditor,
   useAgentProfilePicker,
   type AgentProfileApplyTarget,
-  type AgentProfileEditorControls,
   type AgentProfilePicker,
-  type AgentProfileSeed,
   type DraftAgentProfileControls,
 } from "@/agent-profiles";
 import { buildSettingsHostSectionRoute } from "@/utils/host-routes";
 
 interface AgentControlOption {
+  isDefault?: boolean;
   id: string;
   label: string;
 }
@@ -104,6 +106,7 @@ type AgentControlSelector = "provider" | "mode" | "model" | "thinking" | `featur
 const EMPTY_AGENT_PROVIDER_DEFINITIONS: AgentProviderDefinition[] = [];
 
 interface ControlledAgentControlsProps {
+  goalTarget?: AgentGoalTarget;
   provider: string;
   providerOptions?: AgentControlOption[];
   selectedProviderId?: string;
@@ -121,7 +124,6 @@ interface ControlledAgentControlsProps {
   agentProfiles?: AgentProfilePicker | null;
   onApplyAgentProfile?: (profileId: string) => void;
   onEditAgentProfiles?: () => void;
-  onCreateAgentProfile?: (seed: AgentProfileSeed) => void;
   onEditAgentProfile?: (profileId: string) => void;
   features?: AgentFeature[];
   onSetFeature?: (featureId: string, value: unknown) => void;
@@ -267,7 +269,7 @@ function toComboboxOptions(options: AgentControlOption[] | undefined): ComboboxO
 
 function toThinkingControlOptions(options: AgentControlOption[] | undefined): AgentControlOption[] {
   return (options ?? []).map((option) => ({
-    id: option.id,
+    ...option,
     label: formatThinkingOptionLabel(option),
   }));
 }
@@ -285,22 +287,6 @@ function useEditAgentProfilesNavigation(
     router.push(buildSettingsHostSectionRoute(serverId, "agents"));
   }, [serverId]);
   return serverId && isSupported ? handleEdit : undefined;
-}
-
-function resolveAgentProfileEditorActions(
-  isSupported: boolean,
-  editor: AgentProfileEditorControls,
-): {
-  create?: (seed: AgentProfileSeed) => void;
-  edit?: (profileId: string) => void;
-} {
-  if (!isSupported) {
-    return {};
-  }
-  return {
-    create: editor.openCreateFromModel,
-    edit: editor.openEdit,
-  };
 }
 
 function buildFallbackModelSelectorProviders(
@@ -475,6 +461,7 @@ function buildOpenChangeHandler(
 }
 
 function ControlledAgentControls({
+  goalTarget,
   provider,
   providerOptions,
   selectedProviderId,
@@ -492,7 +479,6 @@ function ControlledAgentControls({
   agentProfiles = null,
   onApplyAgentProfile,
   onEditAgentProfiles,
-  onCreateAgentProfile,
   onEditAgentProfile,
   features,
   onSetFeature,
@@ -550,9 +536,13 @@ function ControlledAgentControls({
     features,
     hasMode: modeControl !== null && modeControl !== undefined,
   });
+  const displayFeatures = useMemo(
+    () => features?.map((feature) => localizeAgentFeature(feature, t)),
+    [features, t],
+  );
   const featureControls = useMemo(
     () =>
-      (features ?? []).map((feature) => {
+      (displayFeatures ?? []).map((feature) => {
         if (feature.type === "toggle") return { type: "toggle" as const };
         const selectedOption = feature.options.find((option) => option.id === feature.value);
         return {
@@ -560,7 +550,7 @@ function ControlledAgentControls({
           label: selectedOption?.label ?? feature.label,
         };
       }),
-    [features],
+    [displayFeatures],
   );
   const controlPresence = useMemo(
     () => ({
@@ -744,8 +734,9 @@ function ControlledAgentControls({
   return (
     <ComposerControlLayoutProvider value={layoutContextValue}>
       <View style={styles.container} onLayout={handleLayout}>
-        {!isCompact ? (
+        {!isCompact || !isNative ? (
           <DesktopAgentControlsContent
+            goalTarget={goalTarget}
             provider={provider}
             providerOptions={providerOptions}
             selectedProviderId={selectedProviderId}
@@ -753,11 +744,10 @@ function ControlledAgentControls({
             selectedModelId={selectedModelId}
             thinkingOptions={formattedThinkingOptions}
             selectedThinkingOptionId={selectedThinkingOptionId}
-            features={features}
+            features={displayFeatures}
             onSetFeature={onSetFeature}
             onApplyAgentProfile={onApplyAgentProfile}
             onEditAgentProfiles={onEditAgentProfiles}
-            onCreateAgentProfile={onCreateAgentProfile}
             onEditAgentProfile={onEditAgentProfile}
             onDropdownClose={onDropdownClose}
             onModelSelectorOpen={onModelSelectorOpen}
@@ -799,14 +789,14 @@ function ControlledAgentControls({
           />
         ) : (
           <SheetAgentControlsContent
+            goalTarget={goalTarget}
             provider={provider}
             selectedModelId={selectedModelId}
             selectedThinkingOptionId={selectedThinkingOptionId}
-            features={features}
+            features={displayFeatures}
             onSetFeature={onSetFeature}
             onApplyAgentProfile={onApplyAgentProfile}
             onEditAgentProfiles={onEditAgentProfiles}
-            onCreateAgentProfile={onCreateAgentProfile}
             onEditAgentProfile={onEditAgentProfile}
             onDropdownClose={onDropdownClose}
             onModelSelectorOpen={onModelSelectorOpen}
@@ -841,6 +831,7 @@ function ControlledAgentControls({
 }
 
 interface DesktopAgentControlsContentProps {
+  goalTarget?: AgentGoalTarget;
   provider: string;
   providerOptions?: AgentControlOption[];
   selectedProviderId?: string;
@@ -852,7 +843,6 @@ interface DesktopAgentControlsContentProps {
   onSetFeature?: (featureId: string, value: unknown) => void;
   onApplyAgentProfile?: (profileId: string) => void;
   onEditAgentProfiles?: () => void;
-  onCreateAgentProfile?: (seed: AgentProfileSeed) => void;
   onEditAgentProfile?: (profileId: string) => void;
   onDropdownClose?: () => void;
   onModelSelectorOpen?: () => void;
@@ -901,6 +891,7 @@ interface DesktopAgentControlsContentProps {
 const DESKTOP_SEARCH_THRESHOLD = 6;
 
 function DesktopAgentControlsContent(props: DesktopAgentControlsContentProps) {
+  const { goalTarget } = props;
   const { theme } = useUnistyles();
   const { t } = useTranslation();
   const {
@@ -914,7 +905,6 @@ function DesktopAgentControlsContent(props: DesktopAgentControlsContentProps) {
     onSetFeature,
     onApplyAgentProfile,
     onEditAgentProfiles,
-    onCreateAgentProfile,
     onEditAgentProfile,
     onDropdownClose,
     onModelSelectorOpen,
@@ -959,8 +949,12 @@ function DesktopAgentControlsContent(props: DesktopAgentControlsContentProps) {
     : undefined;
   const additionalFeatures = features?.filter((feature) => feature !== permissionFeature);
   const modelToolbar = useMemo(
-    () => ({ glyphSize, showCaret: presentation.showCarets }),
-    [glyphSize, presentation.showCarets],
+    () => ({
+      glyphSize,
+      showCaret: presentation.showCarets,
+      speed: features?.find((feature) => feature.id === SPEED_FEATURE_ID),
+    }),
+    [features, glyphSize, presentation.showCarets],
   );
   const featuresSheetHeader = useMemo<SheetHeader>(
     () => ({ title: t("agentControls.features.title") }),
@@ -996,6 +990,64 @@ function DesktopAgentControlsContent(props: DesktopAgentControlsContentProps) {
         </>
       ) : null}
 
+      <DesktopPermissionControl
+        modeControl={modeControl}
+        feature={permissionFeature}
+        disabled={disabled}
+        onSetFeature={onSetFeature}
+        onClose={onDropdownClose}
+      />
+
+      {presentation.aggregateFeatures && additionalFeatures?.length ? (
+        <>
+          <Pressable
+            onPress={handleOpenFeatures}
+            disabled={disabled}
+            style={styles.modeIconBadge}
+            accessibilityRole="button"
+            accessibilityLabel={t("agentControls.features.open")}
+            testID="agent-controls-features"
+          >
+            <ComposerToolbarGlyph size={glyphSize}>
+              <Settings2 size={glyphSize} color={theme.colors.foregroundMuted} />
+            </ComposerToolbarGlyph>
+          </Pressable>
+          <AdaptiveModalSheet
+            header={featuresSheetHeader}
+            visible={activeSheet === "features"}
+            onClose={handleCloseSheet}
+            testID="agent-features-sheet"
+          >
+            {additionalFeatures.map((feature) => (
+              <SheetFeatureItem
+                key={`feature-${feature.id}`}
+                feature={feature}
+                disabled={disabled}
+                openSelector={openSelector}
+                handleOpenChange={handleNestedOpenChange}
+                onSetFeature={onSetFeature}
+              />
+            ))}
+            <AgentGoalControl target={goalTarget} surface="sheet" />
+          </AdaptiveModalSheet>
+        </>
+      ) : (
+        <>
+          {additionalFeatures?.map((feature) => (
+            <DesktopFeatureItem
+              key={`feature-${feature.id}`}
+              feature={feature}
+              disabled={disabled}
+              openSelector={openSelector}
+              handleOpenChange={handleOpenChange}
+              onSetFeature={onSetFeature}
+              onActionComplete={onDropdownClose}
+            />
+          ))}
+          <AgentGoalControl target={goalTarget} surface="toolbar" />
+        </>
+      )}
+      <View style={{ flexGrow: 1 }} />
       {canSelectModel ? (
         <Tooltip delayDuration={0} enabledOnDesktop enabledOnMobile={false}>
           <TooltipTrigger asChild triggerRefProp="ref">
@@ -1008,7 +1060,6 @@ function DesktopAgentControlsContent(props: DesktopAgentControlsContentProps) {
                 profiles={agentProfiles}
                 onApplyProfile={onApplyAgentProfile}
                 onEditProfiles={onEditAgentProfiles}
-                onCreateProfile={onCreateAgentProfile}
                 onEditProfile={onEditAgentProfile}
                 isLoading={isModelLoading}
                 disabled={modelDisabled}
@@ -1020,6 +1071,17 @@ function DesktopAgentControlsContent(props: DesktopAgentControlsContentProps) {
                 desktopPlacement="top-start"
                 desktopMinWidth={360}
                 toolbar={modelToolbar}
+                reasoning={
+                  !isNative && canSelectThinking && thinkingOptions?.length
+                    ? {
+                        options: thinkingOptions,
+                        selected: selectedThinkingOptionId,
+                        label: displayThinking,
+                        onSelect: handleThinkingSelect,
+                        onSetFeature,
+                      }
+                    : undefined
+                }
               />
             </DesktopControlSlot>
           </TooltipTrigger>
@@ -1031,7 +1093,7 @@ function DesktopAgentControlsContent(props: DesktopAgentControlsContentProps) {
         <DesktopControlSlot role="model" />
       )}
 
-      {thinkingOptions && thinkingOptions.length > 0 ? (
+      {(isNative || !canSelectModel) && thinkingOptions && thinkingOptions.length > 0 ? (
         <DesktopControlSlot role="thinking">
           <Tooltip delayDuration={0} enabledOnDesktop enabledOnMobile={false}>
             <TooltipTrigger asChild triggerRefProp="ref">
@@ -1072,65 +1134,12 @@ function DesktopAgentControlsContent(props: DesktopAgentControlsContentProps) {
       ) : (
         <DesktopControlSlot role="thinking" />
       )}
-
-      <DesktopPermissionControl
-        modeControl={modeControl}
-        feature={permissionFeature}
-        disabled={disabled}
-        onSetFeature={onSetFeature}
-        onClose={onDropdownClose}
-      />
-
-      {presentation.aggregateFeatures && additionalFeatures?.length ? (
-        <>
-          <Pressable
-            onPress={handleOpenFeatures}
-            disabled={disabled}
-            style={styles.modeIconBadge}
-            accessibilityRole="button"
-            accessibilityLabel={t("agentControls.features.open")}
-            testID="agent-controls-features"
-          >
-            <ComposerToolbarGlyph size={glyphSize}>
-              <Settings2 size={glyphSize} color={theme.colors.foregroundMuted} />
-            </ComposerToolbarGlyph>
-          </Pressable>
-          <AdaptiveModalSheet
-            header={featuresSheetHeader}
-            visible={activeSheet === "features"}
-            onClose={handleCloseSheet}
-            testID="agent-features-sheet"
-          >
-            {additionalFeatures.map((feature) => (
-              <SheetFeatureItem
-                key={`feature-${feature.id}`}
-                feature={feature}
-                disabled={disabled}
-                openSelector={openSelector}
-                handleOpenChange={handleNestedOpenChange}
-                onSetFeature={onSetFeature}
-              />
-            ))}
-          </AdaptiveModalSheet>
-        </>
-      ) : (
-        additionalFeatures?.map((feature) => (
-          <DesktopFeatureItem
-            key={`feature-${feature.id}`}
-            feature={feature}
-            disabled={disabled}
-            openSelector={openSelector}
-            handleOpenChange={handleOpenChange}
-            onSetFeature={onSetFeature}
-            onActionComplete={onDropdownClose}
-          />
-        ))
-      )}
     </>
   );
 }
 
 interface SheetAgentControlsContentProps {
+  goalTarget?: AgentGoalTarget;
   provider: string;
   selectedModelId?: string;
   selectedThinkingOptionId?: string;
@@ -1138,7 +1147,6 @@ interface SheetAgentControlsContentProps {
   onSetFeature?: (featureId: string, value: unknown) => void;
   onApplyAgentProfile?: (profileId: string) => void;
   onEditAgentProfiles?: () => void;
-  onCreateAgentProfile?: (seed: AgentProfileSeed) => void;
   onEditAgentProfile?: (profileId: string) => void;
   onDropdownClose?: () => void;
   onModelSelectorOpen?: () => void;
@@ -1173,6 +1181,7 @@ interface SheetAgentControlsContentProps {
 }
 
 function SheetAgentControlsContent(props: SheetAgentControlsContentProps) {
+  const { goalTarget } = props;
   const { t } = useTranslation();
   const {
     provider,
@@ -1182,7 +1191,6 @@ function SheetAgentControlsContent(props: SheetAgentControlsContentProps) {
     onSetFeature,
     onApplyAgentProfile,
     onEditAgentProfiles,
-    onCreateAgentProfile,
     onEditAgentProfile,
     onDropdownClose,
     onModelSelectorOpen,
@@ -1272,6 +1280,7 @@ function SheetAgentControlsContent(props: SheetAgentControlsContentProps) {
           onSetFeature={onSetFeature}
         />
       ))}
+      <AgentGoalControl target={goalTarget} surface="sheet" />
     </View>
   );
 
@@ -1280,12 +1289,12 @@ function SheetAgentControlsContent(props: SheetAgentControlsContentProps) {
       providers={modelSelectorProviders}
       selectedProvider={provider}
       selectedModel={selectedModelId ?? ""}
+      speed={features?.find((feature) => feature.id === SPEED_FEATURE_ID)}
       thinkingLabel={hasThinking ? displayThinking : null}
       onSelect={handleSheetModelSelect}
       profiles={agentProfiles}
       onApplyProfile={onApplyAgentProfile}
       onEditProfiles={onEditAgentProfiles}
-      onCreateProfile={onCreateAgentProfile}
       onEditProfile={onEditAgentProfile}
       isLoading={isModelLoading}
       disabled={modelDisabled}
@@ -1638,12 +1647,18 @@ export const AgentControls = memo(function AgentControls({
 
   const thinkingOptions = useMemo<AgentControlOption[]>(() => {
     return (modelSelection.thinkingOptions ?? []).map((option) => ({
-      id: option.id,
+      ...option,
+      isDefault:
+        option.id === modelSelection.selectedModel?.defaultThinkingOptionId || option.isDefault,
       label: formatThinkingOptionLabel(option),
     }));
-  }, [modelSelection.thinkingOptions]);
+  }, [modelSelection.thinkingOptions, modelSelection.selectedModel]);
 
   const agentProvider = agent?.provider;
+  const goalTarget = useMemo(
+    () => (agentProvider === "codex" ? { serverId, agentId } : undefined),
+    [agentProvider, serverId, agentId],
+  );
   const activeModelId = modelSelection.activeModelId;
 
   const handleSelectModel = useCallback(
@@ -1690,7 +1705,6 @@ export const AgentControls = memo(function AgentControls({
   });
   const handleEditAgentProfiles = useEditAgentProfilesNavigation(serverId, agentProfiles !== null);
   const profileEditor = useAgentProfileEditor(serverId);
-  const profileActions = resolveAgentProfileEditorActions(agentProfiles !== null, profileEditor);
 
   const handleSelectThinkingOption = useCallback(
     (thinkingOptionId: string) => {
@@ -1818,6 +1832,7 @@ export const AgentControls = memo(function AgentControls({
       {commandCenterRegistration}
       {profileEditor.element}
       <ControlledAgentControls
+        goalTarget={goalTarget}
         provider={agent.provider}
         modelSelectorProviders={agentModelSelectorProviders}
         modelOptions={modelOptions}
@@ -1826,8 +1841,7 @@ export const AgentControls = memo(function AgentControls({
         agentProfiles={agentProfiles}
         onApplyAgentProfile={agentProfiles?.applyProfile}
         onEditAgentProfiles={handleEditAgentProfiles}
-        onCreateAgentProfile={profileActions.create}
-        onEditAgentProfile={profileActions.edit}
+        onEditAgentProfile={agentProfiles ? profileEditor.openEdit : undefined}
         thinkingOptions={thinkingOptions.length > 0 ? thinkingOptions : undefined}
         selectedThinkingOptionId={modelSelection.selectedThinkingId ?? undefined}
         onSelectThinkingOption={handleSelectThinkingOption}
@@ -1875,8 +1889,14 @@ export function DraftAgentControls({
   isCompactLayout,
 }: DraftAgentControlsProps) {
   const mappedThinkingOptions = useMemo<AgentControlOption[]>(() => {
-    return toThinkingControlOptions(thinkingOptions);
-  }, [thinkingOptions]);
+    const model = models.find((entry) => entry.id === selectedModel);
+    return toThinkingControlOptions(
+      thinkingOptions.map((option) => ({
+        ...option,
+        isDefault: option.isDefault || option.id === model?.defaultThinkingOptionId,
+      })),
+    );
+  }, [thinkingOptions, models, selectedModel]);
 
   const effectiveSelectedThinkingOption =
     selectedThinkingOptionId || mappedThinkingOptions[0]?.id || undefined;
@@ -1915,7 +1935,6 @@ export function DraftAgentControls({
     agentProfiles !== null,
   );
   const profileEditor = useAgentProfileEditor(modelSelectorServerId);
-  const profileActions = resolveAgentProfileEditorActions(agentProfiles !== null, profileEditor);
 
   const modeControl = useMemo<AgentModeControlValue | null>(
     () =>
@@ -1946,8 +1965,7 @@ export function DraftAgentControls({
         agentProfiles={agentProfiles}
         onApplyAgentProfile={agentProfiles?.applyProfile}
         onEditAgentProfiles={handleEditAgentProfiles}
-        onCreateAgentProfile={profileActions.create}
-        onEditAgentProfile={profileActions.edit}
+        onEditAgentProfile={agentProfiles ? profileEditor.openEdit : undefined}
         thinkingOptions={mappedThinkingOptions.length > 0 ? mappedThinkingOptions : undefined}
         selectedThinkingOptionId={effectiveSelectedThinkingOption}
         onSelectThinkingOption={onSelectThinkingOption}

@@ -133,22 +133,27 @@ function collapseConversationGroups(
   }
 }
 
-/** Calendar day in the viewer's timezone, newest activity first. */
-export function todaySessions(sessions: readonly HomeSession[], now: Date): HomeSession[] {
-  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
+/** Keep recent work discoverable across midnight, newest activity first. */
+export function recentSessions(sessions: readonly HomeSession[]): HomeSession[] {
   const key = (row: HomeSession) => JSON.stringify([row.agent.serverId, row.agent.id]);
-  return sessions
-    .filter((row) => {
-      const time = row.agent.lastActivityAt.getTime();
-      return time >= start && time < end;
-    })
-    .sort((a, b) => {
-      return (
-        b.agent.lastActivityAt.getTime() - a.agent.lastActivityAt.getTime() ||
-        key(a).localeCompare(key(b))
-      );
-    });
+  return [...sessions].sort(
+    (a, b) =>
+      b.agent.lastActivityAt.getTime() - a.agent.lastActivityAt.getTime() ||
+      key(a).localeCompare(key(b)),
+  );
+}
+
+/** Group an already sorted list using the viewing device's calendar days. */
+export function groupSessionsByDate(sessions: readonly HomeSession[]) {
+  const sections: { key: string; date: Date; data: HomeSession[] }[] = [];
+  for (const session of sessions) {
+    const date = session.agent.lastActivityAt;
+    const key = date.toDateString();
+    const last = sections.at(-1);
+    if (last?.key === key) last.data.push(session);
+    else sections.push({ key, date, data: [session] });
+  }
+  return sections;
 }
 
 export const SESSION_STATUS_TABS = ["running", "waiting", "finished", "failed"] as const;

@@ -1,3 +1,4 @@
+import { i18n } from "@/i18n/i18next";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { FileFind, FileFindModel } from "../find/index.web";
 import { Annotation, Compartment, EditorState, Transaction } from "@codemirror/state";
@@ -149,7 +150,7 @@ export function FileEditorView({
         ref={hostRef}
         data-pmono=""
         data-testid="file-source-editor"
-        aria-label={`Source editor for ${filename}`}
+        aria-label={i18n.t("workspaceCopy.sourceEditor", { name: filename })}
         style={HOST_STYLE}
       />
       <FileFind model={find} editor={viewRef} />

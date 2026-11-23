@@ -3,10 +3,7 @@ import { Pressable, ScrollView, Text } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
 import { useHosts } from "@/runtime/host-runtime";
-import {
-  useActiveWorkspaceSelection,
-  useLastWorkspaceSelection,
-} from "@/stores/navigation-active-workspace-store";
+import { useCurrentWorkspaceServerId } from "@/stores/navigation-active-workspace-store";
 import { resolveSidebarHostFilters, useSidebarViewStore } from "@/stores/sidebar-view-store";
 
 const ALL_HOSTS = "@all";
@@ -15,14 +12,13 @@ const ALL_HOSTS = "@all";
 export function SidebarHostFilter() {
   const { t } = useTranslation();
   const hosts = useHosts();
-  const active = useActiveWorkspaceSelection();
-  const last = useLastWorkspaceSelection();
+  const currentServerId = useCurrentWorkspaceServerId();
   const filters = useSidebarViewStore((state) => state.hostFilters);
   const selectHost = useSidebarViewStore((state) => state.selectHostFilter);
   const resolved = resolveSidebarHostFilters(
     filters,
     hosts.map((host) => host.serverId),
-    active?.serverId ?? last?.serverId,
+    currentServerId,
   );
   const select = useCallback(
     (id: string) => selectHost(id === ALL_HOSTS ? null : id),

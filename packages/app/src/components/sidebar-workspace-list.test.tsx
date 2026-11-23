@@ -246,13 +246,12 @@ function WorkspaceSelectionProbe({
   serverId: string;
   workspaceId: string;
   counts: RenderCounts;
-}): null {
+}): ReactElement | null {
   const activeSelection = useActiveWorkspaceSelection();
   const selected =
     activeSelection?.serverId === serverId && activeSelection.workspaceId === workspaceId;
-  void selected;
   incrementRecord(counts.rowSelection, workspaceId);
-  return null;
+  return selected ? <span aria-current="page">{workspaceId}</span> : null;
 }
 
 function SidebarFrameProbe({ counts }: { counts: RenderCounts }): ReactElement {
@@ -416,6 +415,7 @@ describe("sidebar workspace render isolation", () => {
       pathnameState.value = `/h/${SERVER_ID}/workspace/a-one`;
     });
     ({ root, container } = await renderProbe(counts));
+    expect(container.querySelector('[aria-current="page"]')?.textContent).toBe("a-one");
 
     act(() => {
       pathnameState.value = `/h/${SERVER_ID}/workspace/b-two`;
@@ -424,6 +424,8 @@ describe("sidebar workspace render isolation", () => {
       }
     });
 
+    const selectedRows = container.querySelectorAll('[aria-current="page"]');
+    expect(Array.from(selectedRows, (row) => row.textContent)).toEqual(["b-two"]);
     expect(counts.frame).toBe(1);
     expect(counts.projectSelection).toEqual({
       [createProjectViewKey({ kind: "equivalence", projectKey: "project-a" })]: 1,

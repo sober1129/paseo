@@ -44,6 +44,26 @@ function makeDeps(
 }
 
 describe("loadAppSettingsFromStorage", () => {
+  it("loads bottom menu preferences and defaults older installations to migration", async () => {
+    expect((await loadAppSettingsFromStorage(makeDeps())).bottomMenuItems).toEqual([]);
+    const preferences = [
+      { key: "hosts", visible: false },
+      { key: "search", visible: true },
+    ];
+    const deps = makeDeps({
+      storage: createInMemoryKeyValueStorage({
+        [APP_SETTINGS_KEY]: JSON.stringify({ bottomMenuItems: preferences }),
+      }),
+    });
+    expect((await loadAppSettingsFromStorage(deps)).bottomMenuItems).toEqual(preferences);
+    const invalid = makeDeps({
+      storage: createInMemoryKeyValueStorage({
+        [APP_SETTINGS_KEY]: JSON.stringify({ bottomMenuItems: [{ key: 3 }] }),
+      }),
+    });
+    expect((await loadAppSettingsFromStorage(invalid)).bottomMenuItems).toEqual([]);
+  });
+
   it("preserves a persisted steer send behavior", async () => {
     const deps = makeDeps({
       storage: createInMemoryKeyValueStorage({

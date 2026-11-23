@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { DesktopNavigationRail } from "@/home-overview/navigation-rail";
 import { NAVIGATION_RAIL_WIDTH } from "@/home-overview/navigation-rail-view";
 import { ExecutionDiagnosticCollector } from "@/execution-diagnostics/collector";
@@ -763,6 +764,7 @@ interface PendingOpenProjectRequest {
 let nextOpenProjectRequestId = 1;
 
 function OpenProjectListener() {
+  const { t } = useTranslation();
   const chooseHost = useHostChooser();
   const hostRegistryLoaded = useHostRegistryLoaded();
   const [request, setRequest] = useState<PendingOpenProjectRequest | null>(null);
@@ -782,7 +784,7 @@ function OpenProjectListener() {
       }
 
       chooseHost({
-        title: "Choose host",
+        title: t("hostPicker.title"),
         onChooseHost: (serverId) => {
           setRequest({
             id: nextOpenProjectRequestId++,
@@ -792,7 +794,7 @@ function OpenProjectListener() {
         },
       });
     },
-    [chooseHost, hostRegistryLoaded],
+    [t, chooseHost, hostRegistryLoaded],
   );
 
   useEffect(() => {

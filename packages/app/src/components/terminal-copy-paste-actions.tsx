@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useCallback, useMemo } from "react";
 import { Pressable, Text, type PressableStateCallbackType } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
@@ -8,10 +9,11 @@ export interface TerminalPasteActionProps {
 }
 
 export function TerminalPasteAction({ hasClipboardText, onPaste }: TerminalPasteActionProps) {
+  const { t } = useTranslation();
   return (
     <TerminalActionButton
-      label="Paste"
-      accessibilityLabel="Paste"
+      label={t("workspaceCopy.paste")}
+      accessibilityLabel={t("workspaceCopy.paste")}
       testID="terminal-paste"
       disabled={!hasClipboardText}
       onPress={onPaste}
@@ -29,14 +31,15 @@ export function TerminalFloatingCopyAction({
   hasSelection,
   onCopy,
 }: TerminalFloatingCopyActionProps) {
+  const { t } = useTranslation();
   if (!hasSelection) {
     return null;
   }
 
   return (
     <TerminalActionButton
-      label="Copy"
-      accessibilityLabel="Copy"
+      label={t("common.actions.copy")}
+      accessibilityLabel={t("common.actions.copy")}
       testID="terminal-copy"
       onPress={onCopy}
       variant="floating"

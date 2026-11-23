@@ -101,6 +101,37 @@ const validFavorite = (value) =>
   value.addedAt >= 0;
 const favoriteKey = (value) => JSON.stringify([value.serverId, value.agentId]);
 
+const titleColors = new Set(["red", "yellow", "blue", "green"]);
+const validSessionColor = (value) =>
+  value &&
+  typeof value === "object" &&
+  !Array.isArray(value) &&
+  Object.keys(value).length === 3 &&
+  Object.keys(value).every((key) => ["serverId", "agentId", "color"].includes(key)) &&
+  validId(value.serverId) &&
+  typeof value.agentId === "string" &&
+  /^[A-Za-z0-9_-]{1,200}$/.test(value.agentId) &&
+  (value.color === null || titleColors.has(value.color));
+
+function readSessionColors(filename) {
+  let sessionColors = { revision: 0, entries: [] };
+  try {
+    sessionColors = JSON.parse(readFileSync(filename, "utf8"));
+    if (
+      !Number.isSafeInteger(sessionColors.revision) ||
+      sessionColors.revision < 0 ||
+      !Array.isArray(sessionColors.entries) ||
+      sessionColors.entries.length > 10000 ||
+      !sessionColors.entries.every((entry) => validSessionColor(entry) && entry.color !== null) ||
+      new Set(sessionColors.entries.map(favoriteKey)).size !== sessionColors.entries.length
+    )
+      throw new Error("Invalid stored session colors");
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
+  return sessionColors;
+}
+
 export function createSettingsServer({ directory, token, origin }) {
   if (!/^[A-Za-z0-9_-]{32,128}$/.test(token)) throw new Error("Invalid settings token");
   if (new URL(origin).origin !== origin) throw new Error("Invalid settings origin");
@@ -135,6 +166,20 @@ export function createSettingsServer({ directory, token, origin }) {
       throw new Error("Invalid stored favorites");
   } catch (error) {
     if (error.code !== "ENOENT") throw error;
+  }
+  const sessionColorsFile = join(directory, "session-colors.json");
+  let sessionColors = readSessionColors(sessionColorsFile);
+  function patchSessionColors(input, send) {
+    if (!validSessionColor(input)) return send(400, { error: "Invalid session color" });
+    const entries = sessionColors.entries.filter(
+      (entry) => favoriteKey(entry) !== favoriteKey(input),
+    );
+    if (input.color !== null) entries.push(input);
+    if (entries.length > 10000) return send(409, { error: "Session color limit reached" });
+    const next = { revision: sessionColors.revision + 1, entries };
+    saveDocument(sessionColorsFile, directory, next);
+    sessionColors = next;
+    return send(200, sessionColors);
   }
   function patchFavorites(input, send) {
     if (
@@ -178,6 +223,14 @@ export function createSettingsServer({ directory, token, origin }) {
     document = next;
     return send(200, document);
   }
+  const routes = new Map([
+    ["/api/client-settings", { read: () => document, patch: patchHosts }],
+    ["/api/client-settings/favorites", { read: () => favorites, patch: patchFavorites }],
+    [
+      "/api/client-settings/session-colors",
+      { read: () => sessionColors, patch: patchSessionColors },
+    ],
+  ]);
   return createServer(async (req, res) => {
     const send = (status, body) => {
       res.writeHead(status, {
@@ -189,14 +242,13 @@ export function createSettingsServer({ directory, token, origin }) {
     };
     if (req.url === "/api/client-settings/info" && req.method === "GET")
       return send(200, { enabled: true });
-    const isFavorites = req.url === "/api/client-settings/favorites";
-    if (req.url !== "/api/client-settings" && !isFavorites)
-      return send(404, { error: "Not found" });
+    const route = routes.get(req.url);
+    if (!route) return send(404, { error: "Not found" });
     if (!timingSafeEqual(expected, digest(req.headers.authorization ?? "")))
       return send(401, { error: "Invalid sync key" });
     if (req.headers.origin && req.headers.origin !== origin)
       return send(403, { error: "Origin not allowed" });
-    if (req.method === "GET") return send(200, isFavorites ? favorites : document);
+    if (req.method === "GET") return send(200, route.read());
     if (req.method !== "PATCH") return send(405, { error: "Method not allowed" });
     if (req.headers.origin !== origin || req.headers["content-type"] !== "application/json")
       return send(403, { error: "Same-origin JSON required" });
@@ -212,7 +264,7 @@ export function createSettingsServer({ directory, token, origin }) {
       } catch {
         return send(400, { error: "Invalid JSON" });
       }
-      return isFavorites ? patchFavorites(input, send) : patchHosts(input, send);
+      return route.patch(input, send);
     } catch (error) {
       console.error("[settings] Unable to save:", error.code ?? error.name);
       return send(500, { error: "Unable to save host settings" });

@@ -2,6 +2,8 @@ import {
   SidebarConversationList,
   useSidebarConversations,
 } from "@/components/sidebar/sidebar-conversation-list";
+import { ProjectHoverDetails } from "@/components/sidebar/project-hover-details";
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { normalizeWorkspaceDescriptor } from "@/stores/session-store";
 import { generateDraftId } from "@/stores/draft-keys";
@@ -1754,29 +1756,43 @@ function ProjectBlock({
       accessibilityLabel={displayName}
       style={projectChildren ? styles.projectBlockExpanded : undefined}
     >
-      <ProjectHeaderRow
-        showHostLabel={hostBadgeByServerId.size > 0}
-        project={project}
-        displayName={displayName}
-        iconDataUri={iconDataUri}
-        statusBucket={aggregateStatusBucket}
-        selected={false}
-        chevron={rowModel.chevron}
-        onPress={handleToggleCollapsed}
-        worktreeTarget={
-          rowModel.trailingAction.kind === "new_workspace" ? rowModel.trailingAction.target : null
-        }
-        isProjectActive={active}
-        onWorkspacePress={onWorkspacePress}
-        onWorktreeCreated={onWorktreeCreated}
-        drag={drag}
-        isDragging={isDragging}
-        isArchiving={isRemovingProject}
-        menuController={null}
-        onRemoveProject={handleRemoveProject}
-        removeProjectStatus={isRemovingProject ? "pending" : "idle"}
-        dragHandleProps={dragHandleProps}
-      />
+      <HoverCard disabled={isDragging || isRemovingProject}>
+        <HoverCardTrigger>
+          <ProjectHeaderRow
+            showHostLabel={hostBadgeByServerId.size > 0}
+            project={project}
+            displayName={displayName}
+            iconDataUri={iconDataUri}
+            statusBucket={aggregateStatusBucket}
+            selected={false}
+            chevron={rowModel.chevron}
+            onPress={handleToggleCollapsed}
+            worktreeTarget={
+              rowModel.trailingAction.kind === "new_workspace"
+                ? rowModel.trailingAction.target
+                : null
+            }
+            isProjectActive={active}
+            onWorkspacePress={onWorkspacePress}
+            onWorktreeCreated={onWorktreeCreated}
+            drag={drag}
+            isDragging={isDragging}
+            isArchiving={isRemovingProject}
+            menuController={null}
+            onRemoveProject={handleRemoveProject}
+            removeProjectStatus={isRemovingProject ? "pending" : "idle"}
+            dragHandleProps={dragHandleProps}
+          />
+        </HoverCardTrigger>
+        <HoverCardContent
+          placement="right"
+          alignment="start"
+          style={styles.projectHoverCard}
+          testID="sidebar-project-hover-card"
+        >
+          <ProjectHoverDetails project={project} displayName={displayName} />
+        </HoverCardContent>
+      </HoverCard>
 
       {projectChildren}
     </View>
@@ -2454,6 +2470,16 @@ function ProjectModeList({
 }
 
 const styles = StyleSheet.create((theme) => ({
+  projectHoverCard: {
+    width: 380,
+    maxWidth: "90%",
+    padding: theme.spacing[3],
+    gap: theme.spacing[2],
+    borderRadius: theme.borderRadius.lg,
+    backgroundColor: theme.colors.surface1,
+    borderWidth: 1,
+    borderColor: theme.colors.borderAccent,
+  },
   container: {
     flex: 1,
   },

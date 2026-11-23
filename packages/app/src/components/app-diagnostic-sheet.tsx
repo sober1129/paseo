@@ -1,3 +1,4 @@
+import { i18n } from "@/i18n/i18next";
 import * as Clipboard from "expo-clipboard";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Platform, Pressable, Text, View, type PressableStateCallbackType } from "react-native";
@@ -270,7 +271,7 @@ async function collectHostDiagnosticSections(
   if (snapshot?.connectionStatus !== "online" || !client) {
     sections.push(
       formatDiagnosticSection(`Host diagnostics: ${host.label}`, [
-        { label: "Status", value: "host is not connected" },
+        { label: i18n.t("desktop.daemon.status.title"), value: "host is not connected" },
       ]),
     );
     return { sections, status: "done" };
@@ -283,7 +284,7 @@ async function collectHostDiagnosticSections(
     const rttMs = await client.measureLatency({ timeoutMs: 5000 });
     sections.push(
       formatDiagnosticSection(`Host latency: ${host.label}`, [
-        { label: "Active RTT", value: `${Math.round(rttMs)}ms` },
+        { label: i18n.t("diagnosticCopy.latency"), value: `${Math.round(rttMs)}ms` },
       ]),
     );
 
@@ -293,7 +294,7 @@ async function collectHostDiagnosticSections(
     } else {
       sections.push(
         formatDiagnosticSection(`Daemon diagnostics: ${host.label}`, [
-          { label: "Status", value: "unsupported by this daemon" },
+          { label: i18n.t("desktop.daemon.status.title"), value: "unsupported by this daemon" },
         ]),
       );
     }
@@ -302,7 +303,7 @@ async function collectHostDiagnosticSections(
   } catch (error) {
     sections.push(
       formatDiagnosticSection(`Host diagnostics: ${host.label}`, [
-        { label: "Error", value: toMessage(error) },
+        { label: i18n.t("common.errors.error"), value: toMessage(error) },
       ]),
     );
     return { sections, status: "failed" };

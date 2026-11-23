@@ -25,6 +25,37 @@ import { seedMockAgentWorkspace } from "../support/helpers/mock-agent";
 
 const GITHUB_REMOTE_URL = "https://github.com/test-owner/test-repo.git";
 
+test("recent session expands its collapsed project and reveals the selected conversation", async ({
+  page,
+}) => {
+  const workspace = await seedMockAgentWorkspace({
+    repoPrefix: "sidebar-reveal-",
+    title: "Reveal recent conversation",
+  });
+  try {
+    await gotoAppShell(page);
+    const recent = page.getByTestId(`sidebar-active-session-${getServerId()}-${workspace.agentId}`);
+    await recent.click();
+    const project = page.getByRole("group", { name: path.basename(workspace.cwd), exact: true });
+    const header = project.getByTestId(/^sidebar-project-row-/);
+    const conversation = project.getByRole("button", {
+      name: "Reveal recent conversation",
+      exact: true,
+    });
+    await expect(conversation).toHaveAttribute("aria-selected", "true");
+    // Reopening an already selected conversation must still expand the project.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await header.click();
+      await expect(conversation).toHaveCount(0);
+      await recent.click();
+      await expect(conversation).toBeInViewport();
+      await expect(conversation).toHaveAttribute("aria-selected", "true");
+    }
+  } finally {
+    await workspace.cleanup();
+  }
+});
+
 function getWorkspaceRowTestId(workspaceId: string): string {
   return `sidebar-workspace-row-${getServerId()}:${workspaceId}`;
 }
@@ -553,9 +584,10 @@ test.describe("Half-screen desktop layout", () => {
       }
 
       await gotoAppShell(page);
-      await page
-        .getByTestId(`sidebar-project-show-more-${projectEquivalenceViewKey(workspace.projectKey)}`)
-        .click();
+      const projectKey = projectEquivalenceViewKey(workspace.projectKey);
+      const toggle = page.getByTestId(`sidebar-project-show-more-${projectKey}`);
+      await toggle.click();
+      await toggle.click();
       await waitForSidebarWorkspace(page, lastWorkspaceId);
 
       const sidebarScroll = page.getByTestId("sidebar-project-workspace-list-scroll");

@@ -1,3 +1,4 @@
+import { i18n } from "@/i18n/i18next";
 import { useEffect, useRef, useState } from "react";
 import { FileFind, FileFindModel } from "../find/index.web";
 import { Compartment, EditorState } from "@codemirror/state";
@@ -77,7 +78,7 @@ function ReadonlyCodeMirror({
           EditorState.readOnly.of(true),
           EditorView.contentAttributes.of({
             tabindex: "0",
-            "aria-label": `Source for ${values.filename}`,
+            "aria-label": i18n.t("workspaceCopy.sourceFor", { name: values.filename }),
           }),
           EditorView.editable.of(false),
           languageCompartment.of(

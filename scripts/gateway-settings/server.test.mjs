@@ -137,3 +137,67 @@ test("favorites merge across clients, survive restart, and keep host documents c
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test("session colors are authenticated, per-host, persistent and clearable without touching favorites", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "paseo-colors-"));
+  let server;
+  const start = async () => {
+    server = createSettingsServer({ directory, token, origin });
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    return `http://127.0.0.1:${server.address().port}/api/client-settings`;
+  };
+  try {
+    let base = await start();
+    const headers = {
+      Authorization: `Bearer ${token}`,
+      Origin: origin,
+      "Content-Type": "application/json",
+    };
+    const entry = { serverId: "srv_mac", agentId: "session-1", color: "blue" };
+    const patch = (value, override = {}) =>
+      fetch(`${base}/session-colors`, {
+        method: "PATCH",
+        headers: { ...headers, ...override },
+        body: JSON.stringify(value),
+      });
+    const read = async () => (await fetch(`${base}/session-colors`, { headers })).json();
+    assert.equal((await fetch(`${base}/session-colors`)).status, 401);
+    assert.equal((await patch(entry, { Origin: "http://evil.example" })).status, 403);
+    for (const invalid of [
+      null,
+      {},
+      { ...entry, agentId: "../file" },
+      { ...entry, color: "pink" },
+      { ...entry, token },
+    ])
+      assert.equal((await patch(invalid)).status, 400);
+    const results = await Promise.all([
+      patch(entry),
+      patch({ ...entry, serverId: "srv_remote", color: "red" }),
+    ]);
+    assert.ok(results.every((result) => result.status === 200));
+    assert.equal((await read()).entries.length, 2);
+    for (const color of ["red", "yellow", "blue", "green"])
+      assert.equal((await patch({ ...entry, color })).status, 200);
+    assert.deepEqual(await (await fetch(`${base}/favorites`, { headers })).json(), {
+      revision: 0,
+      entries: [],
+    });
+    assert.deepEqual(await (await fetch(base, { headers })).json(), { revision: 0, hosts: {} });
+    const saved = await read();
+    await new Promise((resolve) => server.close(resolve));
+    base = await start();
+    assert.deepEqual(await read(), saved);
+    assert.equal(statSync(join(directory, "session-colors.json")).mode & 0o777, 0o600);
+    await patch({ ...entry, color: null });
+    const remaining = await read();
+    assert.deepEqual(remaining.entries, [{ ...entry, serverId: "srv_remote", color: "red" }]);
+    mkdirSync(join(directory, "session-colors.json.tmp"));
+    assert.equal((await patch(entry)).status, 500);
+    assert.deepEqual(await read(), remaining);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    rmSync(directory, { recursive: true, force: true });
+  }
+});

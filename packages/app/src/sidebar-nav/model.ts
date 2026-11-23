@@ -141,7 +141,7 @@ export function resolveSidebarNavItems<Section extends SidebarSection>(input: {
  * disconnected right now) follow so an unrelated edit does not erase them.
  */
 function toPreferences(
-  items: readonly SidebarNavItem[],
+  items: readonly SidebarNavPreference[],
   previous: readonly SidebarNavPreference[],
 ): SidebarNavPreference[] {
   const remaining = items.map(({ key, visible }) => ({ key, visible }));
@@ -167,7 +167,7 @@ function toPreferences(
 }
 
 export function setSidebarNavItemVisible(input: {
-  items: readonly SidebarNavItem[];
+  items: readonly SidebarNavPreference[];
   key: string;
   visible: boolean;
   previous: readonly SidebarNavPreference[];
@@ -179,7 +179,7 @@ export function setSidebarNavItemVisible(input: {
 }
 
 export function moveSidebarNavItem(input: {
-  items: readonly SidebarNavItem[];
+  items: readonly SidebarNavPreference[];
   key: string;
   direction: "up" | "down";
   previous: readonly SidebarNavPreference[];

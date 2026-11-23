@@ -6,15 +6,14 @@ export type AddProjectFlowPage =
   | "directory-search"
   | "github-search"
   | "github-location"
-  | "new-directory-parent"
+  | "directory-browse"
   | "new-directory-name";
 
-export type AddProjectMethod = "directory-search" | "browse" | "github" | "new-directory";
+export type AddProjectMethod = "directory-search" | "browse" | "github";
 
 const METHOD_DESTINATIONS: Record<Exclude<AddProjectMethod, "browse">, AddProjectFlowPage> = {
   "directory-search": "directory-search",
   github: "github-search",
-  "new-directory": "new-directory-parent",
 };
 
 export function addProjectFlow(page: Page): Locator {

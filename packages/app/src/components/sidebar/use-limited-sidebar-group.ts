@@ -1,15 +1,15 @@
 import { useCallback, useMemo, useState } from "react";
 
-const INITIAL_VISIBLE_ITEMS = 20;
+const PAGE_SIZE = 10;
 
 export function useLimitedSidebarGroup<T>(items: readonly T[]) {
-  const [expanded, setExpanded] = useState(false);
-  const visibleItems = useMemo(
-    () => (expanded ? items.slice() : items.slice(0, INITIAL_VISIBLE_ITEMS)),
-    [expanded, items],
-  );
-  const canToggle = items.length > INITIAL_VISIBLE_ITEMS;
-  const toggleExpanded = useCallback(() => setExpanded((current) => !current), []);
+  const [limit, setLimit] = useState(PAGE_SIZE);
+  const visibleItems = useMemo(() => items.slice(0, limit), [items, limit]);
+  const canToggle = items.length > PAGE_SIZE;
+  const expanded = canToggle && limit >= items.length;
+  const toggleExpanded = useCallback(() => {
+    setLimit((current) => (current >= items.length ? PAGE_SIZE : current + PAGE_SIZE));
+  }, [items.length]);
 
   return { visibleItems, expanded, canToggle, toggleExpanded };
 }

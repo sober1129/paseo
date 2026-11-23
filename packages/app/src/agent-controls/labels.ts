@@ -36,6 +36,12 @@ export function formatThinkingOptionLabel(option: ControlLabelInput): string {
   const rawLabel = (option.label ?? option.id).trim();
   const compactLabel = rawLabel.replace(/[\s_-]+/g, "").toLowerCase();
 
+  if (i18n.language?.startsWith("zh")) {
+    const key = compactLabel === "extrahigh" ? "xhigh" : compactLabel;
+    return i18n.t(`agentControls.thinking.levels.${key}`, {
+      defaultValue: formatControlLabel(option, true),
+    });
+  }
   if (compactLabel === "xhigh" || compactLabel === "extrahigh") {
     return i18n.t("agentControls.thinking.extraHigh");
   }

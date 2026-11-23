@@ -1,4 +1,5 @@
 import type { AgentFeature, AgentModelDefinition } from "@getpaseo/protocol/agent-types";
+import type { TFunction } from "i18next";
 import { i18n } from "@/i18n/i18next";
 import { formatThinkingOptionLabel } from "@/agent-controls/labels";
 import {
@@ -37,6 +38,59 @@ export function normalizeModelId(modelId: string | null | undefined): string | n
 
 export function getFeatureTooltip(feature: Pick<AgentFeature, "label" | "tooltip">): string {
   return feature.tooltip ?? feature.label;
+}
+
+export function localizeAgentFeature(feature: AgentFeature, t: TFunction): AgentFeature {
+  if (
+    feature.type === "toggle" &&
+    feature.id === PLAN_MODE_FEATURE_ID &&
+    feature.label === "Plan"
+  ) {
+    return {
+      ...feature,
+      label: t("agentStream.permission.plan"),
+      tooltip:
+        feature.tooltip === "Toggle plan mode"
+          ? t("agentControls.features.togglePlan")
+          : feature.tooltip,
+    };
+  }
+  if (feature.type !== "select" || feature.id !== SPEED_FEATURE_ID || feature.label !== "Speed") {
+    return feature;
+  }
+
+  return {
+    ...feature,
+    label: t("agentControls.features.speed"),
+    tooltip:
+      feature.tooltip === "Select speed"
+        ? t("agentControls.features.selectSpeed")
+        : feature.tooltip,
+    options: feature.options.map((option) => {
+      if (option.id === "default" && option.label === "Normal") {
+        return {
+          ...option,
+          label: t("agentControls.features.normalSpeed"),
+          description: option.description ?? t("agentControls.features.normalSpeedHint"),
+        };
+      }
+      if ((option.id === "fast" || option.id === "priority") && option.label === "Fast") {
+        return {
+          ...option,
+          label: t("agentControls.features.fastSpeed"),
+          description: option.description ?? t("agentControls.features.fastSpeedHint"),
+        };
+      }
+      if (option.id === "ultrafast" && option.label === "Ultrafast") {
+        return {
+          ...option,
+          label: t("agentControls.features.ultrafastSpeed"),
+          description: option.description ?? t("agentControls.features.ultrafastSpeedHint"),
+        };
+      }
+      return option;
+    }),
+  };
 }
 
 export function isFeatureActive(feature: AgentFeature): boolean {

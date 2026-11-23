@@ -1,3 +1,4 @@
+import { i18n } from "@/i18n/i18next";
 import type { MutableDaemonConfig } from "@getpaseo/protocol/messages";
 
 export const BROWSER_TOOLS_TITLE = "Browser tools";
@@ -24,8 +25,8 @@ export function getBrowserToolsCardState(input: {
   return {
     isVisible: input.isConnected,
     isEnabled: input.config?.browserTools.enabled === true,
-    title: BROWSER_TOOLS_TITLE,
-    warning: BROWSER_TOOLS_WARNING,
+    title: i18n.t("hostSettingsCopy.browserTools"),
+    warning: i18n.t("hostSettingsCopy.browserWarning"),
   };
 }
 
@@ -39,7 +40,7 @@ export function getBrowserToolsMutationViewState(input: {
 }): BrowserToolsMutationViewState {
   return {
     isSwitchDisabled: input.isPending,
-    loadingText: input.isPending ? "Updating browser tools…" : null,
+    loadingText: input.isPending ? i18n.t("hostSettingsCopy.updatingBrowserTools") : null,
     errorText: input.error ? toErrorMessage(input.error) : null,
   };
 }

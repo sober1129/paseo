@@ -2,6 +2,19 @@ import { en, type TranslationResources } from "./en";
 import { pluginSettings } from "./plugin-settings";
 
 export const ru: TranslationResources = {
+  schedules: en.schedules,
+  scheduleCadence: en.scheduleCadence,
+  sidebarCopy: en.sidebarCopy,
+  hostPicker: en.hostPicker,
+  sessionsPage: en.sessionsPage,
+  workspaceCopy: en.workspaceCopy,
+  hostSettingsCopy: en.hostSettingsCopy,
+  diagnosticCopy: en.diagnosticCopy,
+  pluginCopy: en.pluginCopy,
+  conversationCopy: en.conversationCopy,
+  addProject: en.addProject,
+  timeCopy: en.timeCopy,
+  scheduleBinding: en.scheduleBinding,
   sharedHostSettings: en.sharedHostSettings,
   homeOverview: en.homeOverview,
   executionDiagnostics: en.executionDiagnostics,
@@ -216,6 +229,7 @@ export const ru: TranslationResources = {
       select: "Выбрать провайдера агента",
     },
     thinking: {
+      levels: en.agentControls.thinking.levels,
       title: "Рассуждения",
       unknown: "Неизвестно",
       extraHigh: "Очень высокий",
@@ -225,13 +239,34 @@ export const ru: TranslationResources = {
     model: {
       unknown: "Неизвестная модель",
     },
+    goal: {
+      title: "Цель",
+      objective: "Описание цели",
+      placeholder: "Опишите цель, к которой нужно стремиться",
+      set: "Задать цель",
+      pause: "Приостановить",
+      resume: "Продолжить",
+      clear: "Сбросить цель",
+      reserved: "Введите цель, а не команду.",
+      resultHint: "Результаты появятся в чате.",
+    },
     features: {
+      normalSpeedHint: "Скорость по умолчанию",
+      fastSpeedHint: "Ответы быстрее, но расход квоты может вырасти.",
+      ultrafastSpeedHint: "Самые быстрые ответы для задач, чувствительных к задержке.",
+      speed: "Скорость",
+      normalSpeed: "Обычная",
+      fastSpeed: "Высокая",
+      ultrafastSpeed: "Сверхвысокая",
+      selectSpeed: "Выбрать скорость",
+      togglePlan: "Переключить режим планирования",
       title: "Функции",
       open: "Открыть настройки функций агента",
       on: "Включено",
       off: "Выключено",
     },
     mode: {
+      codexLabels: en.agentControls.mode.codexLabels,
       title: "Режим",
       searchPlaceholder: "Поиск режимов...",
       selectWithValue: "Выбрать режим агента ({{value}})",
@@ -1280,6 +1315,7 @@ export const ru: TranslationResources = {
       openProjectSettings: "Открыть настройки проекта",
     },
     project: {
+      chatCount: "Чатов: {{count}}",
       actions: {
         menu: "Действия проекта",
         openSettings: "Открыть настройки проекта",
@@ -1678,6 +1714,7 @@ export const ru: TranslationResources = {
     },
   },
   modelSelector: {
+    detailsFor: en.modelSelector.detailsFor,
     title: "Выберите провайдера",
     selectModel: "Выберите модель",
     selectedModel: "Выберите модель ({{model}})",

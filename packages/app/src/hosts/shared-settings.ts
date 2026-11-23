@@ -1,4 +1,9 @@
 import {
+  SessionColorsDocumentSchema,
+  type SessionColorsDocument,
+  type SessionColorMutation,
+} from "./shared-session-colors";
+import {
   FavoritesDocumentSchema,
   type FavoritesDocument,
   type FavoriteMutation,
@@ -33,6 +38,7 @@ const documentSchema = z.strictObject({
 export type SharedHostSettingsDocument = z.infer<typeof documentSchema>;
 export interface SharedHostSettingsClient {
   discover(): Promise<boolean>;
+  sessionColors?(token: string, input?: SessionColorMutation): Promise<SessionColorsDocument>;
   favorites?(token: string, input?: FavoriteMutation): Promise<FavoritesDocument>;
   read(token: string): Promise<SharedHostSettingsDocument>;
   patch(
@@ -95,6 +101,20 @@ export function createSharedHostSettingsClient(): SharedHostSettingsClient | nul
     return documentSchema.parse(await response.json());
   };
   return {
+    sessionColors: async (token, input) => {
+      const response = await fetch("/api/client-settings/session-colors", {
+        method: input ? "PATCH" : "GET",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          ...(input ? { "Content-Type": "application/json" } : {}),
+        },
+        ...(input ? { body: JSON.stringify(input) } : {}),
+        cache: "no-store",
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!response.ok) throw new Error("会话颜色同步失败，请检查共享配置连接后重试。");
+      return SessionColorsDocumentSchema.parse(await response.json());
+    },
     favorites: async (token, input) => {
       const response = await fetch("/api/client-settings/favorites", {
         method: input ? "PATCH" : "GET",

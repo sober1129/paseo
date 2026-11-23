@@ -1,3 +1,4 @@
+import { i18n } from "@/i18n/i18next";
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef } from "react";
 import {
   StyleSheet,
@@ -311,7 +312,7 @@ export const TerminalInput = forwardRef<TerminalInputHandle, TerminalInputProps>
       // autoCorrect/spellCheck/autoCapitalize being off, not from the layout.
       <TextInput
         ref={inputRef}
-        accessibilityLabel="Terminal input"
+        accessibilityLabel={i18n.t("workspaceCopy.terminalInput")}
         accessible={true}
         autoCapitalize="none"
         autoCorrect={false}

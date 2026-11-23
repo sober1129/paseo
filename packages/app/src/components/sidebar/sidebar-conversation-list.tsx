@@ -1,3 +1,5 @@
+import { useSessionTitleStyle } from "@/home-overview/session-colors";
+import { SessionHoverCard } from "@/components/session-hover-card";
 import { useRevealConversation } from "./sidebar-reveal";
 import { FavoriteButton } from "@/home-overview/favorites";
 import { appendWorkspaceAgentRows, uniqueConversationRows } from "./unique-conversation-rows";
@@ -21,6 +23,66 @@ import { isNative, isWeb } from "@/constants/platform";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { useSessionStore } from "@/stores/session-store";
 
+export function selectSidebarConversations(
+  sessions: ReturnType<typeof useSessionStore.getState>["sessions"],
+  serverId: string,
+  workspaceId: string,
+  workspaceDirectory: string | undefined,
+  entries:
+    | ReturnType<typeof useWorkspaceLayoutStore.getState>["conversationsByWorkspace"][string]
+    | undefined,
+  activeId: string | undefined,
+  untitled: (number: number) => string,
+) {
+  const agents = sessions[serverId]?.agents;
+  const represented = new Set<string>();
+  for (const entry of Object.values(entries ?? {})) {
+    for (const tab of collectAllTabs(entry.layout.root)) {
+      const target = conversationTarget(tab.target);
+      if (target?.kind !== "agent") continue;
+      const host = tab.target.kind === "scoped" ? tab.target.serverId : serverId;
+      represented.add(JSON.stringify([host, target.agentId]));
+    }
+  }
+  const savedRows = uniqueConversationRows(
+    Object.values(entries ?? {})
+      .filter((entry) => !entry.endedAt)
+      .map((entry, index) => {
+        const root = collectAllTabs(entry.layout.root).find((tab) => tab.tabId === entry.rootTabId);
+        const target = root && conversationTarget(root.target);
+        const rootServerId = root?.target.kind === "scoped" ? root.target.serverId : serverId;
+        const agent =
+          target?.kind === "agent" ? sessions[rootServerId]?.agents.get(target.agentId) : undefined;
+        // Archived local agents can outlive their roster in a saved conversation layout.
+        if (
+          target?.kind === "agent" &&
+          rootServerId === serverId &&
+          agents &&
+          (!agent || agent.archivedAt)
+        )
+          return null;
+        const title = agent?.title;
+        return {
+          id: entry.id,
+          agentId: target?.kind === "agent" ? target.agentId : undefined,
+          serverId: rootServerId,
+          title: title || untitled(index + 1),
+          ended: Boolean(entry.endedAt),
+        };
+      })
+      .filter((row) => row !== null),
+    activeId,
+  );
+  return appendWorkspaceAgentRows(
+    savedRows,
+    agents?.values() ?? [],
+    serverId,
+    workspaceId,
+    represented,
+    workspaceDirectory,
+  );
+}
+
 export function useSidebarConversations(
   serverId: string,
   workspaceId: string,
@@ -33,56 +95,14 @@ export function useSidebarConversations(
   const rows = useStoreWithEqualityFn(
     useSessionStore,
     (state) => {
-      const agents = state.sessions[serverId]?.agents;
-      const represented = new Set<string>();
-      for (const entry of Object.values(entries ?? {})) {
-        for (const tab of collectAllTabs(entry.layout.root)) {
-          const target = conversationTarget(tab.target);
-          if (target?.kind !== "agent") continue;
-          const host = tab.target.kind === "scoped" ? tab.target.serverId : serverId;
-          represented.add(JSON.stringify([host, target.agentId]));
-        }
-      }
-      const savedRows = uniqueConversationRows(
-        Object.values(entries ?? {})
-          .filter((entry) => !entry.endedAt)
-          .map((entry, index) => {
-            const root = collectAllTabs(entry.layout.root).find(
-              (tab) => tab.tabId === entry.rootTabId,
-            );
-            const target = root && conversationTarget(root.target);
-            const rootServerId = root?.target.kind === "scoped" ? root.target.serverId : serverId;
-            const agent =
-              target?.kind === "agent"
-                ? state.sessions[rootServerId]?.agents.get(target.agentId)
-                : undefined;
-            // Archived local agents can outlive their roster in a saved conversation layout.
-            if (
-              target?.kind === "agent" &&
-              rootServerId === serverId &&
-              agents &&
-              (!agent || agent.archivedAt)
-            )
-              return null;
-            const title = agent?.title;
-            return {
-              id: entry.id,
-              agentId: target?.kind === "agent" ? target.agentId : undefined,
-              serverId: rootServerId,
-              title: title || t("conversation.untitled", { number: index + 1 }),
-              ended: Boolean(entry.endedAt),
-            };
-          })
-          .filter((row) => row !== null),
-        activeId,
-      );
-      return appendWorkspaceAgentRows(
-        savedRows,
-        agents?.values() ?? [],
+      return selectSidebarConversations(
+        state.sessions,
         serverId,
         workspaceId,
-        represented,
         workspaceDirectory,
+        entries,
+        activeId,
+        (number) => t("conversation.untitled", { number }),
       );
     },
     equal,
@@ -150,6 +170,7 @@ function ConversationRow({
   selected: boolean;
   onOpenWorkspace: () => void;
 }) {
+  const titleStyle = useSessionTitleStyle(serverId, agentId);
   const revealRef = useRevealConversation(serverId, agentId, selected);
   const client = useHostRuntimeClient(serverId);
   const hosts = useHosts();
@@ -249,64 +270,74 @@ function ConversationRow({
         onPointerEnter={enter}
         onPointerLeave={leave}
       >
-        <View
-          style={[
-            styles.row,
-            selected && styles.selected,
-            !selected && hovered && styles.highlight,
-          ]}
+        <SessionHoverCard
+          disabled={compact || editing || closing}
+          title={title}
+          serverId={serverId}
+          hostLabel={hostLabel}
+          workspaceId={agentWorkspaceId ?? workspaceId}
+          agentId={agentId}
         >
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={title}
-            accessibilityState={state}
-            onPress={open}
-            onFocus={focus}
-            onBlur={blur}
-            style={styles.rowMain}
-            testID={`sidebar-conversation-${id}`}
+          <View
+            style={[
+              styles.row,
+              selected && styles.selected,
+              !selected && hovered && styles.highlight,
+            ]}
           >
-            <Text numberOfLines={1} style={[styles.title, ended && styles.muted]}>
-              {title}
-            </Text>
-            {ended && <Text style={styles.muted}>{t("conversation.ended")}</Text>}
-          </Pressable>
-          {agentId && (
-            <View
-              style={[styles.actions, !showActions && styles.hiddenActions]}
-              pointerEvents={showActions ? "auto" : "none"}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={title}
+              accessibilityState={state}
+              aria-selected={selected}
+              onPress={open}
+              onFocus={focus}
+              onBlur={blur}
+              style={styles.rowMain}
+              testID={`sidebar-conversation-${id}`}
             >
-              <Button
-                size="xs"
-                variant="ghost"
-                leftIcon={Pencil}
-                onPress={showRename}
-                onFocus={focus}
-                onBlur={blur}
-                disabled={!client}
-                accessibilityLabel={t("workspace.tabs.menu.rename")}
-                testID={`sidebar-conversation-rename-${id}`}
-              />
-              <FavoriteButton
-                serverId={serverId}
-                agentId={agentId}
-                title={title}
-                hostLabel={hostLabel}
-              />
-              <Button
-                size="xs"
-                variant="ghost"
-                leftIcon={X}
-                onPress={close}
-                onFocus={focus}
-                onBlur={blur}
-                disabled={!ownerClient || closing}
-                accessibilityLabel={t("conversation.end")}
-                testID={`sidebar-conversation-close-${id}`}
-              />
-            </View>
-          )}
-        </View>
+              <Text numberOfLines={1} style={[styles.title, ended && styles.muted, titleStyle]}>
+                {title}
+              </Text>
+              {ended && <Text style={styles.muted}>{t("conversation.ended")}</Text>}
+            </Pressable>
+            {agentId && (
+              <View
+                style={[styles.actions, !showActions && styles.hiddenActions]}
+                pointerEvents={showActions ? "auto" : "none"}
+              >
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  leftIcon={Pencil}
+                  onPress={showRename}
+                  onFocus={focus}
+                  onBlur={blur}
+                  disabled={!client}
+                  accessibilityLabel={t("workspace.tabs.menu.rename")}
+                  testID={`sidebar-conversation-rename-${id}`}
+                />
+                <FavoriteButton
+                  serverId={serverId}
+                  agentId={agentId}
+                  title={title}
+                  hostLabel={hostLabel}
+                />
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  leftIcon={X}
+                  onPress={close}
+                  onFocus={focus}
+                  onBlur={blur}
+                  disabled={!ownerClient || closing}
+                  accessibilityLabel={t("conversation.end")}
+                  testID={`sidebar-conversation-close-${id}`}
+                />
+              </View>
+            )}
+          </View>
+        </SessionHoverCard>
       </View>
       <AdaptiveRenameModal
         visible={editing}

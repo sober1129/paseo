@@ -1,5 +1,16 @@
 import { useTranslation } from "react-i18next";
-import React, { createContext, useContext, useEffect, useMemo, type ReactNode } from "react";
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  type ReactNode,
+} from "react";
+import { useActiveWorkspaceSelection } from "@/stores/navigation-active-workspace-store";
+import { useWorkspaceLayoutStore } from "@/stores/workspace-layout-store";
+import { selectedSessionKey } from "@/home-overview/sidebar-selection";
+import { useSidebarReveal } from "./sidebar-reveal";
 import {
   useSidebarWorkspacesList,
   type SidebarProjectEntry,
@@ -74,6 +85,35 @@ export function SidebarModelProvider({
   const toggleProjectCollapsed = useSidebarCollapsedSectionsStore(
     (state) => state.toggleProjectCollapsed,
   );
+  const revealRequest = useSidebarReveal((state) => state.request);
+  const activeWorkspace = useActiveWorkspaceSelection();
+  const activeSessionKey = useWorkspaceLayoutStore((state) =>
+    selectedSessionKey(state, activeWorkspace),
+  );
+  const handledReveal = useRef<typeof revealRequest>(null);
+  useEffect(() => {
+    if (
+      !revealRequest ||
+      handledReveal.current === revealRequest ||
+      !activeWorkspace ||
+      activeSessionKey !== JSON.stringify([revealRequest.serverId, revealRequest.agentId])
+    )
+      return;
+    const project = list.projects.find((entry) =>
+      entry.workspaces.some(
+        (workspace) =>
+          workspace.serverId === activeWorkspace.serverId &&
+          workspace.workspaceId === activeWorkspace.workspaceId,
+      ),
+    );
+    if (!project) return;
+    // Wait for navigation to resolve the owning workspace, then expand once per click.
+    handledReveal.current = revealRequest;
+    const collapsed = useSidebarCollapsedSectionsStore.getState();
+    if (collapsed.collapsedProjectKeys.has(project.viewKey)) {
+      collapsed.setProjectCollapsed(project.viewKey, false);
+    }
+  }, [revealRequest, activeWorkspace, activeSessionKey, list.projects]);
   const availableLabelNames = useMemo(
     () => labelHosts.flatMap((host) => host.labels.map((label) => label.name)),
     [labelHosts],

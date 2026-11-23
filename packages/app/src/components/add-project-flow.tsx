@@ -1,3 +1,5 @@
+import { i18n } from "@/i18n/i18next";
+import { useTranslation } from "react-i18next";
 import { getHostRuntimeStore } from "@/runtime/host-runtime";
 import { router } from "expo-router";
 import type { WorkspaceProjectDescriptorPayload } from "@getpaseo/protocol/messages";
@@ -49,7 +51,6 @@ import {
   openGithubLocationPage,
   openGithubSearchPage,
   openNewDirectoryNamePage,
-  openNewDirectoryParentPage,
   setAddProjectActiveIndex,
   setAddProjectPageInput,
   setNewDirectoryName,
@@ -148,13 +149,14 @@ const SELECT_HINT_KEYS = ["Enter"];
 const ESCAPE_HINT_KEYS = ["Esc"];
 
 function FlowBackButton({ onPress }: { onPress: () => void }) {
+  const { t } = useTranslation();
   return (
     <Pressable
       onPress={onPress}
       hitSlop={8}
       style={styles.backButton}
       accessibilityRole="button"
-      accessibilityLabel="Back"
+      accessibilityLabel={t("common.actions.back")}
       testID="add-project-flow-back"
     >
       {({ hovered, pressed }) => (
@@ -170,27 +172,26 @@ function FlowBackButton({ onPress }: { onPress: () => void }) {
 function methodIcon(method: AddProjectMethodId): FlowRowOption["icon"] {
   if (method === "github") return GitHubIcon;
   if (method === "browse") return FolderOpen;
-  if (method === "new-directory") return FolderPlus;
   return Search;
 }
 
 function directoryOptionSubtitle(option: ProjectPickerOption, shortPath: string): string | null {
-  if (option.kind === "path") return "Open this path";
+  if (option.kind === "path") return i18n.t("addProject.openPath");
   if (shortPath === option.path) return null;
   return option.path;
 }
 
 function progressText(page: AddProjectPage): string {
-  if (page.kind === "github-location") return "Cloning project...";
-  if (page.kind === "new-directory-name") return "Creating directory...";
-  return "Adding project...";
+  if (page.kind === "github-location") return i18n.t("addProject.cloning");
+  if (page.kind === "new-directory-name") return i18n.t("addProject.creating");
+  return i18n.t("addProject.adding");
 }
 
 function emptyText(page: AddProjectPage, host: AddProjectHost | null): string {
-  if (page.kind === "host") return "No connected hosts";
-  if (page.kind === "github-search") return "Enter a GitHub URL or owner/repo";
+  if (page.kind === "host") return i18n.t("addProject.noHosts");
+  if (page.kind === "github-search") return i18n.t("addProject.enterRepository");
   if (page.kind === "method") return addProjectMethodEmptyText(host);
-  return "No matching options";
+  return i18n.t("addProject.noMatches");
 }
 
 interface QueryErrorInput {
@@ -202,10 +203,12 @@ interface QueryErrorInput {
 }
 
 function queryErrorText(input: QueryErrorInput): string | null {
-  if (input.searchesDirectories && input.directoryFailed) return "Unable to search directories";
-  if (input.githubFailed) return "Unable to search GitHub repositories";
+  if (input.searchesDirectories && input.directoryFailed)
+    return i18n.t("addProject.searchDirectoryFailed");
+  if (input.githubFailed) return i18n.t("addProject.searchGithubFailed");
   if (input.githubError) return input.githubError;
-  if (input.githubAvailable === false) return input.githubError ?? "GitHub search is unavailable";
+  if (input.githubAvailable === false)
+    return input.githubError ?? i18n.t("addProject.searchGithubUnavailable");
   return null;
 }
 
@@ -216,21 +219,19 @@ function pageHostId(page: AddProjectPage): string | null {
 function pageTitle(page: AddProjectPage): string {
   switch (page.kind) {
     case "host":
-      return "Choose host";
+      return i18n.t("addProject.chooseHost");
     case "method":
-      return "Add project";
+      return i18n.t("sidebar.actions.addProject");
     case "directory-search":
-      return "Search for directory";
+      return i18n.t("addProject.searchDirectory");
     case "directory-browse":
-      return "Browse folders";
+      return i18n.t("addProject.browseFolders");
     case "github-search":
-      return "Clone from GitHub";
+      return i18n.t("addProject.cloneFromGithub");
     case "github-location":
-      return "Choose destination";
-    case "new-directory-parent":
-      return "Choose parent directory";
+      return i18n.t("addProject.destination");
     case "new-directory-name":
-      return "Name directory";
+      return i18n.t("addProject.nameDirectory");
   }
 }
 
@@ -239,18 +240,17 @@ type AddProjectInputPage = Exclude<AddProjectPage, { kind: "method" }>;
 function pagePlaceholder(page: AddProjectInputPage): string {
   switch (page.kind) {
     case "host":
-      return "Search hosts...";
+      return i18n.t("sidebar.host.searchPlaceholder");
     case "directory-search":
-      return "Search directories or enter a path...";
+      return i18n.t("addProject.searchDirectoryPlaceholder");
     case "directory-browse":
-      return "Filter folders or enter an absolute path...";
+      return i18n.t("addProject.browsePlaceholder");
     case "github-search":
-      return "Search or enter a GitHub repository...";
+      return i18n.t("addProject.searchRepository");
     case "github-location":
-    case "new-directory-parent":
-      return "Search parent directories or enter a path...";
+      return i18n.t("addProject.searchParent");
     case "new-directory-name":
-      return "Directory name";
+      return i18n.t("addProject.directoryName");
   }
 }
 
@@ -326,6 +326,7 @@ function setPageStatus(
 // The product flow is intentionally one cohesive page-stack state machine.
 // eslint-disable-next-line complexity
 export function AddProjectFlow({ request, onClose }: AddProjectFlowProps) {
+  const { t } = useTranslation();
   const hosts = useHosts();
   const hostIds = useMemo(() => hosts.map((host) => host.serverId), [hosts]);
   const connectionStatuses = useHostRuntimeConnectionStatuses(hostIds);
@@ -419,10 +420,7 @@ export function AddProjectFlow({ request, onClose }: AddProjectFlowProps) {
     return () => clearTimeout(timer);
   }, [page.kind]);
 
-  const searchesDirectories =
-    page.kind === "directory-search" ||
-    page.kind === "github-location" ||
-    page.kind === "new-directory-parent";
+  const searchesDirectories = page.kind === "directory-search" || page.kind === "github-location";
   const directoryQuery = useFetchQuery({
     queryKey: ["add-project-flow-directories", hostId, debouncedQuery],
     queryFn: async () => {
@@ -522,7 +520,9 @@ export function AddProjectFlow({ request, onClose }: AddProjectFlowProps) {
         }
         const reason = getOpenProjectFailureReason(result);
         const message =
-          reason === "directory_not_found" ? "Directory not found" : "Unable to add project";
+          reason === "directory_not_found"
+            ? t("addProject.directoryNotFound")
+            : t("addProject.addFailed");
         setState((current) =>
           setPageStatus(current, sourceKind, { isSubmitting: false, error: message }),
         );
@@ -530,14 +530,14 @@ export function AddProjectFlow({ request, onClose }: AddProjectFlowProps) {
         setState((current) =>
           setPageStatus(current, sourceKind, {
             isSubmitting: false,
-            error: "Unable to add project",
+            error: t("addProject.addFailed"),
           }),
         );
       } finally {
         submissionInFlightRef.current = false;
       }
     },
-    [hostId, openNewWorkspaceForProject, openProject],
+    [t, hostId, openNewWorkspaceForProject, openProject],
   );
 
   const browse = useCallback(async () => {
@@ -548,12 +548,12 @@ export function AddProjectFlow({ request, onClose }: AddProjectFlowProps) {
       if (path) await openAddedProject(path, "method");
     } catch {
       setState((current) =>
-        setPageStatus(current, "method", { error: "Unable to browse for a directory" }),
+        setPageStatus(current, "method", { error: t("addProject.browseFailed") }),
       );
     } finally {
       browseInFlightRef.current = false;
     }
-  }, [host, hostId, isLocalDaemon, openAddedProject]);
+  }, [t, host, hostId, isLocalDaemon, openAddedProject]);
   const confirmBrowseDirectory = useCallback(() => {
     void openAddedProject(browseDirectory, "directory-browse");
   }, [browseDirectory, openAddedProject]);
@@ -568,8 +568,6 @@ export function AddProjectFlow({ request, onClose }: AddProjectFlowProps) {
         else setState((current) => openDirectoryBrowsePage(current, hostId));
       } else if (method === "github") {
         setState((current) => openGithubSearchPage(current, hostId));
-      } else {
-        setState((current) => openNewDirectoryParentPage(current, hostId));
       }
     },
     [browse, host, hostId],
@@ -609,21 +607,21 @@ export function AddProjectFlow({ request, onClose }: AddProjectFlowProps) {
         setState((current) =>
           setPageStatus(current, "github-location", {
             isSubmitting: false,
-            error: result.error ?? "Unable to clone repository",
+            error: result.error ?? t("addProject.cloneFailed"),
           }),
         );
       } catch (error) {
         setState((current) =>
           setPageStatus(current, "github-location", {
             isSubmitting: false,
-            error: error instanceof Error ? error.message : "Unable to clone repository",
+            error: error instanceof Error ? error.message : t("addProject.cloneFailed"),
           }),
         );
       } finally {
         submissionInFlightRef.current = false;
       }
     },
-    [cloneGithubProject, openNewWorkspaceForProject],
+    [t, cloneGithubProject, openNewWorkspaceForProject],
   );
   const rows = useMemo<FlowRowOption[]>(() => {
     if (page.kind === "host") {
@@ -640,8 +638,8 @@ export function AddProjectFlow({ request, onClose }: AddProjectFlowProps) {
       if (state.hosts.length === 0) {
         choices.push({
           id: "add-host",
-          title: "Add host",
-          subtitle: "No connected hosts",
+          title: t("settings.addHost"),
+          subtitle: t("addProject.noHosts"),
           icon: Plus,
           testID: "add-project-flow-add-host",
           select: () => {
@@ -683,7 +681,7 @@ export function AddProjectFlow({ request, onClose }: AddProjectFlowProps) {
         return [
           {
             id: path,
-            title: `Go to ${path}`,
+            title: t("addProject.goTo", { path: path }),
             subtitle: null,
             icon: FolderOpen,
             testID: "add-project-flow-go-to-path",
@@ -720,7 +718,10 @@ export function AddProjectFlow({ request, onClose }: AddProjectFlowProps) {
       return repositoryChoices.map((repository) => ({
         id: repository.id,
         title: repository.cloneProtocol
-          ? `${repository.nameWithOwner} via ${repository.cloneProtocol.toUpperCase()}`
+          ? t("addProject.repositoryVia", {
+              name: repository.nameWithOwner,
+              protocol: repository.cloneProtocol.toUpperCase(),
+            })
           : repository.nameWithOwner,
         subtitle: repository.description,
         icon: GitHubIcon,
@@ -755,19 +756,9 @@ export function AddProjectFlow({ request, onClose }: AddProjectFlowProps) {
         select: () => void cloneRepository(page, option.path),
       }));
     }
-    if (page.kind === "new-directory-parent") {
-      return pathOptions.map((option) => ({
-        id: option.path,
-        title: shortenPath(option.path),
-        subtitle: option.kind === "path" ? "Use this parent" : option.path,
-        icon: Folder,
-        testID: pathTestId(option.path),
-        select: () =>
-          setState((current) => openNewDirectoryNamePage(current, page.hostId, option.path)),
-      }));
-    }
     return [];
   }, [
+    t,
     browseQuery.data,
     cloneRepository,
     directoryPaths,
@@ -789,7 +780,7 @@ export function AddProjectFlow({ request, onClose }: AddProjectFlowProps) {
     const name = page.name.trim();
     if (!name || name === "." || name === ".." || /[\\/]/.test(name)) {
       setState((current) =>
-        setPageStatus(current, "new-directory-name", { error: "Enter a directory name" }),
+        setPageStatus(current, "new-directory-name", { error: t("addProject.enterName") }),
       );
       return;
     }
@@ -807,7 +798,7 @@ export function AddProjectFlow({ request, onClose }: AddProjectFlowProps) {
         setState((current) =>
           setPageStatus(current, "new-directory-name", {
             isSubmitting: false,
-            error: payload.error ?? "Unable to create directory",
+            error: payload.error ?? t("addProject.createFailed"),
           }),
         );
         return;
@@ -823,13 +814,13 @@ export function AddProjectFlow({ request, onClose }: AddProjectFlowProps) {
       setState((current) =>
         setPageStatus(current, "new-directory-name", {
           isSubmitting: false,
-          error: "Unable to create directory",
+          error: t("addProject.createFailed"),
         }),
       );
     } finally {
       submissionInFlightRef.current = false;
     }
-  }, [client, openNewWorkspaceForProject, page, setHasHydratedWorkspaces, upsertProject]);
+  }, [t, client, openNewWorkspaceForProject, page, setHasHydratedWorkspaces, upsertProject]);
 
   const submitActive = useCallback(() => {
     if (submissionInFlightRef.current) return;
@@ -866,6 +857,12 @@ export function AddProjectFlow({ request, onClose }: AddProjectFlowProps) {
   const modalLayer = useGlobalWebOverlayLayer("modal", isWeb);
   const handleWebOverlayKeyDown = useCallback(
     (event: KeyboardEvent) => {
+      if (
+        event.key === "Enter" &&
+        event.target instanceof Element &&
+        event.target.closest('button, [role="button"]')
+      )
+        return false;
       if (!handleKey(event.key)) return false;
       event.preventDefault();
       return true;
@@ -907,7 +904,7 @@ export function AddProjectFlow({ request, onClose }: AddProjectFlowProps) {
       (query !== debouncedQuery || githubQuery.isFetching));
   const queryError =
     page.kind === "directory-browse" && browseQuery.isError
-      ? `Unable to browse directory: ${browseQuery.error.message}`
+      ? t("addProject.browseError", { error: browseQuery.error.message })
       : queryErrorText({
           searchesDirectories,
           directoryFailed: directoryQuery.isError,
@@ -920,6 +917,8 @@ export function AddProjectFlow({ request, onClose }: AddProjectFlowProps) {
       ? joinDirectoryPath(page.parentPath, page.name.trim())
       : null;
 
+  const openNewFolder = useCallback(() => setState(openNewDirectoryNamePage), []);
+
   const modal = (
     <Modal visible transparent animationType="fade" onRequestClose={isWeb ? undefined : handleBack}>
       <View style={styles.overlay} testID="add-project-flow">
@@ -928,7 +927,7 @@ export function AddProjectFlow({ request, onClose }: AddProjectFlowProps) {
           ref={setWebOverlayScope}
           style={styles.panel}
           testID={`add-project-flow-page-${page.kind}`}
-          accessibilityLabel={`Add project: ${page.kind}`}
+          accessibilityLabel={pageTitle(page)}
         >
           <View style={styles.header}>
             <View style={styles.titleRow}>
@@ -983,12 +982,12 @@ export function AddProjectFlow({ request, onClose }: AddProjectFlowProps) {
                   variant="ghost"
                   size="sm"
                   leftIcon={ArrowUp}
-                  accessibilityLabel="Up one folder"
+                  accessibilityLabel={t("addProject.upOne")}
                   testID="add-project-flow-up"
                   disabled={!parentDirectory(page.directory) || isSubmitting}
                   onPress={goUpDirectory}
                 >
-                  Up
+                  {t("addProject.up")}
                 </Button>
                 <Text
                   style={styles.directoryPath}
@@ -1029,7 +1028,7 @@ export function AddProjectFlow({ request, onClose }: AddProjectFlowProps) {
             ) : null}
             {!isSubmitting && loading ? (
               <Text style={styles.stateText} testID="add-project-flow-loading">
-                Loading...
+                {t("common.loading")}
               </Text>
             ) : null}
             {!isSubmitting &&
@@ -1057,28 +1056,53 @@ export function AddProjectFlow({ request, onClose }: AddProjectFlowProps) {
               <>
                 {queryError ? (
                   <Button variant="ghost" size="sm" onPress={retryBrowseDirectory}>
-                    Retry
+                    {t("common.actions.retry")}
                   </Button>
                 ) : null}
+                {host?.canCreateDirectory && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    leftIcon={FolderPlus}
+                    testID="add-project-flow-new-folder"
+                    disabled={!browseQuery.data || loading || Boolean(queryError) || isSubmitting}
+                    onPress={openNewFolder}
+                  >
+                    {t("workspace.fileActions.newFolder")}
+                  </Button>
+                )}
                 <Button
                   size="sm"
                   testID="add-project-flow-select-directory"
                   disabled={loading || Boolean(queryError) || isSubmitting}
                   onPress={confirmBrowseDirectory}
                 >
-                  Use current directory
+                  {t("addProject.useCurrent")}
                 </Button>
               </>
-            ) : (
+            ) : null}
+            {page.kind === "new-directory-name" ? (
+              <Button
+                size="sm"
+                disabled={isSubmitting || !page.name.trim()}
+                onPress={createDirectory}
+                testID="add-project-flow-create-directory"
+              >
+                {t("addProject.createAndUse")}
+              </Button>
+            ) : null}
+            {page.kind !== "directory-browse" && page.kind !== "new-directory-name" ? (
               <>
-                <FlowHint keys={NAVIGATION_HINT_KEYS} action="Navigate" />
-                <FlowHint keys={SELECT_HINT_KEYS} action="Select" />
+                <FlowHint keys={NAVIGATION_HINT_KEYS} action={t("addProject.navigate")} />
+                <FlowHint keys={SELECT_HINT_KEYS} action={t("common.actions.select")} />
                 <FlowHint
                   keys={ESCAPE_HINT_KEYS}
-                  action={state.pages.length > 1 ? "Back" : "Close"}
+                  action={
+                    state.pages.length > 1 ? t("common.actions.back") : t("common.actions.close")
+                  }
                 />
               </>
-            )}
+            ) : null}
           </View>
         </View>
       </View>

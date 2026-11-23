@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import type { PluginAgentPanelProps, PluginWorkspacePanelProps } from "@getpaseo/plugin/client";
 import type { PluginTheme } from "@getpaseo/plugin";
 import { PluginClientStateProvider } from "@getpaseo/plugin/client/host";
@@ -29,6 +30,7 @@ const pluginThemeMapping = (theme: Theme) => ({
 });
 
 function PluginPanelBody({ theme }: { theme: PluginTheme }) {
+  const { t } = useTranslation();
   const { serverId, workspaceId, target } = usePaneContext();
   invariant(target.kind === "plugin", "PluginPanel requires plugin target");
   const plugin = useInstalledPlugin(serverId, target.pluginId);
@@ -56,7 +58,7 @@ function PluginPanelBody({ theme }: { theme: PluginTheme }) {
     return <PluginPanelUnavailable />;
   }
   if (!client) {
-    return <PluginPanelUnavailable message="Plugin host is offline." />;
+    return <PluginPanelUnavailable message={t("pluginCopy.offline")} />;
   }
 
   let panel;
@@ -125,15 +127,16 @@ function usePluginPanelDescriptor(
   target: Extract<import("@/workspace-tabs/model").WorkspaceTabTarget, { kind: "plugin" }>,
   context: { serverId: string },
 ): PanelDescriptor {
+  const { t } = useTranslation();
   const plugin = useInstalledPlugin(context.serverId, target.pluginId);
   const panel = plugin?.workspacePanels.find(
     (contribution) => contribution.id === target.panelId && contribution.context === target.context,
   );
   if (!panel) {
     return {
-      label: "Plugin unavailable",
+      label: t("pluginCopy.unavailable"),
       subtitle: target.pluginId,
-      tooltip: "This plugin panel is unavailable",
+      tooltip: t("pluginCopy.panelUnavailable"),
       titleState: "ready",
       icon: CircleAlert,
       statusBucket: null,

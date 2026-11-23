@@ -8,10 +8,7 @@ import { useHostProjects } from "@/projects/host-projects";
 import { getHostRuntimeStore, useHostRegistryLoaded, useHosts } from "@/runtime/host-runtime";
 import { useSidebarOrderStore } from "@/stores/sidebar-order-store";
 import { useSidebarViewStore, resolveSidebarHostFilters } from "@/stores/sidebar-view-store";
-import {
-  useActiveWorkspaceSelection,
-  useLastWorkspaceSelection,
-} from "@/stores/navigation-active-workspace-store";
+import { useCurrentWorkspaceServerId } from "@/stores/navigation-active-workspace-store";
 import {
   buildSidebarWorkspacePlacementModel,
   computeSidebarOrderUpdates,
@@ -107,9 +104,7 @@ export function useSidebarWorkspacesList(options?: {
   const hostRegistryLoaded = useHostRegistryLoaded();
   const allServerIds = useMemo(() => allHosts.map((h) => h.serverId), [allHosts]);
 
-  const activeWorkspace = useActiveWorkspaceSelection();
-  const lastWorkspace = useLastWorkspaceSelection();
-  const currentServerId = activeWorkspace?.serverId ?? lastWorkspace?.serverId;
+  const currentServerId = useCurrentWorkspaceServerId();
   const storeHostFilters = useSidebarViewStore((state) => state.hostFilters);
   const hostFilters = options?.hostFilters ?? storeHostFilters;
   const reconcileHostFilters = useSidebarViewStore((state) => state.reconcileHostFilters);

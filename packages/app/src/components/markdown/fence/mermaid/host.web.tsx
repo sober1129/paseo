@@ -125,6 +125,7 @@ function MermaidFenceHostImpl({
       <ZoomableViewport
         accessibilityLabel={t("message.diagram.diagram")}
         actions={actions}
+        allowVerticalScroll
         contentSize={diagramSize}
         style={viewportStyle}
         testID="mermaid-viewport"

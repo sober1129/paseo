@@ -1,3 +1,5 @@
+import { i18n } from "@/i18n/i18next";
+import { ConversationScheduleAction } from "./conversation-schedule";
 import { WorkspaceFilePanelToggleProvider } from "./workspace-file-panel-context";
 import { findPaneContainingTab } from "@/stores/workspace-layout-actions";
 import { activeConversation, conversationTarget } from "@/stores/conversation-layout";
@@ -520,9 +522,7 @@ function renderWorkspaceContent(input: RenderWorkspaceContentInput): React.React
   if (isMissingWorkspaceDirectory) {
     return (
       <View style={styles.emptyState}>
-        <Text style={styles.emptyStateText}>
-          Workspace directory is missing. Reload workspace data before opening tabs.
-        </Text>
+        <Text style={styles.emptyStateText}>{i18n.t("workspaceCopy.reloadDirectory")}</Text>
       </View>
     );
   }
@@ -536,9 +536,7 @@ function renderWorkspaceContent(input: RenderWorkspaceContentInput): React.React
   if (!activeTabDescriptor) {
     return (
       <View style={styles.emptyState}>
-        <Text style={styles.emptyStateText}>
-          No tabs are available yet. Use New tab to create an agent or terminal.
-        </Text>
+        <Text style={styles.emptyStateText}>{i18n.t("workspaceCopy.noTabs")}</Text>
       </View>
     );
   }
@@ -3477,6 +3475,10 @@ function WorkspaceScreenContent({
           explorerToggleLabel={explorerSidebarToggleLabel}
           explorerToggleAccessibilityState={explorerSidebarToggleAccessibilityState}
         >
+          <ConversationScheduleAction
+            serverId={normalizedServerId}
+            target={activeTabDescriptor?.target}
+          />
           <ConversationActions serverId={normalizedServerId} workspaceId={normalizedWorkspaceId} />
           <MobileWorkspaceTabSwitcher
             tabs={tabs}
@@ -3501,6 +3503,7 @@ function WorkspaceScreenContent({
         </CompactWorkspaceHeader>
       ) : null,
     [
+      activeTabDescriptor,
       activeTabKey,
       createTerminalDisabled,
       explorerSidebarToggleAccessibilityState,

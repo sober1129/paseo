@@ -30,6 +30,7 @@ export const ChevronRight = StubIcon;
 export const CircleAlert = StubIcon;
 export const CircleCheck = StubIcon;
 export const CircleDot = StubIcon;
+export const Target = StubIcon;
 export const CircleSlash = StubIcon;
 export const CircleX = StubIcon;
 export const ClipboardPaste = StubIcon;
@@ -101,6 +102,7 @@ export const Square = StubIcon;
 export const SquarePen = StubIcon;
 export const SquareTerminal = StubIcon;
 export const Star = StubIcon;
+export const StarOff = StubIcon;
 export const Sun = StubIcon;
 export const Terminal = StubIcon;
 export const Trash2 = StubIcon;
@@ -113,3 +115,5 @@ export const X = StubIcon;
 export const XCircle = StubIcon;
 
 export const CalendarClock = StubIcon;
+
+export const Zap = StubIcon;

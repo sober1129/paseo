@@ -96,6 +96,23 @@ function pluginData(items: StreamItem[]): unknown[] {
   return items.flatMap((item) => (item.kind === "plugin" ? [item.data] : []));
 }
 
+it("renders overlapping history pages once and keeps the newest message snapshot", () => {
+  const item = {
+    kind: "assistant_message" as const,
+    id: "reply",
+    timestamp: new Date(),
+    text: "old",
+  };
+  const result = createStreamPresentation()({
+    tail: [item, { ...item, text: "latest" }],
+    head: [],
+    transform: undefined,
+    level: "overview",
+    isTurnActive: false,
+  });
+  expect(result.tail).toMatchObject([{ id: "reply:block:0", text: "latest" }]);
+});
+
 const presentationOptions = { level: "overview" as const, isTurnActive: true };
 
 function streamHarness(transform?: TimelineItemTransform) {

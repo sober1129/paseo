@@ -91,16 +91,17 @@ export async function closeDiagramFullscreen(page: Page): Promise<void> {
 
 export async function zoomAndPanFullscreenDiagram(page: Page): Promise<void> {
   const canvas = page.getByTestId(`${FULLSCREEN_VIEWPORT}-canvas`);
-  const svg = diagramSvg(page, FULLSCREEN_VIEWPORT);
-  const initial = await svg.boundingBox();
+  const frame = canvas.locator("iframe");
+  const initial = await frame.boundingBox();
   expect(initial, "the fullscreen diagram should have measurable layout").not.toBeNull();
 
   await page.mouse.move(initial!.x + initial!.width / 2, initial!.y + initial!.height / 2);
   await page.mouse.wheel(0, -100);
 
-  const zoomed = await svg.boundingBox();
-  expect(zoomed, "the zoomed diagram should have measurable layout").not.toBeNull();
-  expect(zoomed!.width).toBeGreaterThan(initial!.width * 1.1);
+  await expect
+    .poll(async () => (await frame.boundingBox())?.width ?? 0)
+    .toBeGreaterThan(initial!.width * 1.1);
+  const zoomed = await frame.boundingBox();
 
   const viewport = await canvas.boundingBox();
   expect(viewport, "the fullscreen viewport should have measurable layout").not.toBeNull();
@@ -112,7 +113,7 @@ export async function zoomAndPanFullscreenDiagram(page: Page): Promise<void> {
   );
   await page.mouse.up();
 
-  const panned = await svg.boundingBox();
+  const panned = await frame.boundingBox();
   expect(panned, "the panned diagram should have measurable layout").not.toBeNull();
   expect(Math.abs(panned!.x - zoomed!.x)).toBeGreaterThan(100);
 }

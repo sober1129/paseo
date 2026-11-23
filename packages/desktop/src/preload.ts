@@ -108,6 +108,7 @@ contextBridge.exposeInMainWorld("paseoDesktop", {
     getPathForFile: (file: File) => webUtils.getPathForFile(file),
   },
   menu: {
+    setLocale: (locale: "en" | "zh-CN") => ipcRenderer.invoke("paseo:menu:set-locale", locale),
     showContextMenu: (input?: Record<string, unknown>) =>
       ipcRenderer.invoke("paseo:menu:showContextMenu", input),
     setCapturingShortcut: (capturing: boolean) =>

@@ -1,4 +1,9 @@
-import { buildHomeSessions, homeSessionState, todaySessions } from "@/home-overview/model";
+import {
+  buildHomeSessions,
+  homeSessionState,
+  recentSessions,
+  groupSessionsByDate,
+} from "@/home-overview/model";
 import type { AggregatedAgent } from "@/hooks/use-aggregated-agents";
 import { describe, expect, it } from "vitest";
 import {
@@ -183,9 +188,8 @@ describe("cross-host Home overview", () => {
   });
 });
 
-describe("today sidebar sessions", () => {
-  it("retains today's idle/read/completed sessions, excludes yesterday and advances at midnight", () => {
-    const now = new Date(2026, 10, 3, 12);
+describe("recent sidebar sessions", () => {
+  it("retains idle/read/completed sessions across calendar days", () => {
     const hosts = [{ serverId: "mac", label: "Mac", fresh: true, connected: true }];
     const rows = buildHomeSessions(
       [
@@ -203,8 +207,38 @@ describe("today sidebar sessions", () => {
       ],
       hosts,
     );
-    expect(todaySessions(rows, now).map((r) => r.agent.id)).toEqual(["idle", "today"]);
-    expect(todaySessions(rows, new Date(2026, 10, 4))).toEqual([]);
+    expect(recentSessions(rows).map((r) => r.agent.id)).toEqual(["idle", "today", "yesterday"]);
+  });
+  it("returns every conversation across days and hosts without a count limit", () => {
+    const rows = buildHomeSessions(
+      Array.from({ length: 12 }, (_, index) =>
+        overviewAgent({
+          id: `session-${index}`,
+          serverId: index % 2 === 0 ? "mac" : "vm",
+          lastActivityAt: new Date(2026, 10, index + 1, 23, 59),
+        }),
+      ),
+      ["mac", "vm"].map((serverId) => ({
+        serverId,
+        label: serverId,
+        fresh: true,
+        connected: true,
+      })),
+    );
+    expect(recentSessions(rows).map((row) => row.agent.id)).toEqual([
+      "session-11",
+      "session-10",
+      "session-9",
+      "session-8",
+      "session-7",
+      "session-6",
+      "session-5",
+      "session-4",
+      "session-3",
+      "session-2",
+      "session-1",
+      "session-0",
+    ]);
   });
   it("reorders existing and new sessions by latest activity, independent of status", () => {
     const now = new Date(2026, 10, 3, 12);
@@ -221,13 +255,9 @@ describe("today sidebar sessions", () => {
       ],
       hosts,
     );
-    expect(todaySessions(rows, now).map((r) => r.agent.id)).toEqual(["new", "b", "a"]);
+    expect(recentSessions(rows).map((r) => r.agent.id)).toEqual(["new", "b", "a"]);
     rows.find((row) => row.agent.id === "a")!.agent.lastActivityAt = new Date(2026, 10, 3, 13);
-    expect(todaySessions(rows, new Date(2026, 10, 3, 14)).map((r) => r.agent.id)).toEqual([
-      "a",
-      "new",
-      "b",
-    ]);
+    expect(recentSessions(rows).map((r) => r.agent.id)).toEqual(["a", "new", "b"]);
   });
   it("uses a stable identity order for tied activity without changing the input", () => {
     const now = new Date(2026, 10, 3, 12);
@@ -239,7 +269,7 @@ describe("today sidebar sessions", () => {
       [{ serverId: "mac", label: "Mac", fresh: true, connected: true }],
     );
     const before = rows.map((row) => row.agent.id);
-    expect(todaySessions(rows, now).map((row) => row.agent.id)).toEqual(["a", "b"]);
+    expect(recentSessions(rows).map((row) => row.agent.id)).toEqual(["a", "b"]);
     expect(rows.map((row) => row.agent.id)).toEqual(before);
   });
 });
@@ -302,9 +332,7 @@ it("collapses team panes into their root, using the current remote runner and la
   expect(combined.state).toBe("running");
   expect(combined.agent.title).toBe("Gaia");
   expect(combined.agent.lastActivityAt).toEqual(runner.lastActivityAt);
-  expect(todaySessions(rows, new Date(2026, 10, 6)).map((row) => row.agent.id)).toContain(
-    "captain",
-  );
+  expect(recentSessions(rows).map((row) => row.agent.id)).toContain("captain");
   expect(
     buildHomeSessions([root, member, { ...runner, status: "error" }], hosts, [group])[0]?.state,
   ).toBe("failed");
@@ -344,4 +372,27 @@ it("requires every pane to finish and preserves independent sessions when a root
     )[0]?.state,
   ).toBe("idle");
   expect(buildHomeSessions([child], hosts, [group])).toMatchObject([{ agent: { id: "member" } }]);
+});
+
+it("groups sorted sessions by local calendar dates across year and midnight boundaries", () => {
+  const dates = [
+    new Date(2026, 0, 1, 0, 1),
+    new Date(2025, 11, 31, 23, 59),
+    new Date(2025, 11, 31, 10),
+    new Date(2025, 10, 30),
+  ];
+  const rows = dates.map((lastActivityAt, i) => ({
+    agent: overviewAgent({ id: String(i), lastActivityAt }),
+    state: "idle" as const,
+    active: false,
+  }));
+  const sections = groupSessionsByDate(recentSessions(rows));
+  expect(sections.map((section) => section.data.map((row) => row.agent.id))).toEqual([
+    ["0"],
+    ["1", "2"],
+    ["3"],
+  ]);
+  expect(sections[0]?.key).toBe(dates[0]!.toDateString());
+  expect(groupSessionsByDate([])).toEqual([]);
+  expect(rows).toHaveLength(4);
 });

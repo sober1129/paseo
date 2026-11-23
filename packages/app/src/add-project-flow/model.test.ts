@@ -11,7 +11,6 @@ import {
   navigateAddProjectDirectory,
   openGithubLocationPage,
   openNewDirectoryNamePage,
-  openNewDirectoryParentPage,
   setAddProjectActiveIndex,
   setAddProjectPageInput,
   setNewDirectoryName,
@@ -77,11 +76,11 @@ describe("Add Project navigation", () => {
 
   it("restores a directory name after returning to and reselecting its parent", () => {
     let state = openAddProjectFlow({ hosts: [HOST] });
-    state = openNewDirectoryParentPage(state, HOST.serverId);
-    state = openNewDirectoryNamePage(state, HOST.serverId, "~/dev");
+    state = openDirectoryBrowsePage(state, HOST.serverId, "~/dev");
+    state = openNewDirectoryNamePage(state);
     state = setNewDirectoryName(state, "command-center");
     state = backAddProjectPage(state) ?? state;
-    state = openNewDirectoryNamePage(state, HOST.serverId, "~/dev");
+    state = openNewDirectoryNamePage(state);
 
     expect(currentAddProjectPage(state)).toMatchObject({
       kind: "new-directory-name",
@@ -142,12 +141,6 @@ describe("Add Project options", () => {
         id: "github",
         label: "Clone from GitHub",
         description: "Update this host to clone GitHub repositories",
-        disabled: true,
-      },
-      {
-        id: "new-directory",
-        label: "New directory",
-        description: "Update this host to create directories",
         disabled: true,
       },
     ]);

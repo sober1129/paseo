@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { PluginClientStateProvider } from "@getpaseo/plugin/client/host";
 import type { PluginTimelineItemProps } from "@getpaseo/plugin/client";
 import type { PluginTheme } from "@getpaseo/plugin";
@@ -18,7 +19,8 @@ import { resolvePluginPlatform } from "../platform";
 const pluginThemeMapping = (theme: Theme) => ({ theme: toPluginTheme(theme) });
 
 function TimelineItemUnavailable() {
-  return <Text style={styles.unavailable}>Plugin timeline item unavailable.</Text>;
+  const { t } = useTranslation();
+  return <Text style={styles.unavailable}>{t("pluginCopy.timelineUnavailable")}</Text>;
 }
 
 function parseRendererData(

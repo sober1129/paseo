@@ -1,9 +1,6 @@
 import { useCallback, useMemo } from "react";
 import { useAppSettings } from "@/hooks/use-settings";
-import {
-  useActiveWorkspaceSelection,
-  useLastWorkspaceSelection,
-} from "@/stores/navigation-active-workspace-store";
+import { useCurrentWorkspaceServerId } from "@/stores/navigation-active-workspace-store";
 import {
   resolveUsageHostId,
   resolveUsageModalHostId,
@@ -13,18 +10,11 @@ import {
 import { setUsageHost } from "./preferences";
 import { useUsageHosts } from "./queries";
 
-/** The active workspace's host; off a workspace route, the last workspace visited. */
-function useActiveServerId(): string | null {
-  const active = useActiveWorkspaceSelection();
-  const last = useLastWorkspaceSelection();
-  return active?.serverId ?? last?.serverId ?? null;
-}
-
 function useUsageHostChoice(): UsageHostChoice {
   const { settings } = useAppSettings();
   return {
     pickedServerId: settings.usage.serverId,
-    activeServerId: useActiveServerId(),
+    activeServerId: useCurrentWorkspaceServerId(),
     hosts: useUsageHosts(),
   };
 }

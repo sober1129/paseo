@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useCallback, useState, type ReactElement } from "react";
 import { View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
@@ -71,6 +72,7 @@ function SchedulesTableRow({
   isFirst: boolean;
   onEditSchedule: (schedule: AggregatedSchedule) => void;
 }): ReactElement {
+  const { t } = useTranslation();
   const { schedule } = row;
   const { id, serverId } = schedule;
   const mutations = useScheduleMutations({ serverId });
@@ -115,9 +117,9 @@ function SchedulesTableRow({
     void (async () => {
       const productName = scheduleProductName(schedule);
       const confirmed = await confirmDialog({
-        title: `Delete ${productName.toLowerCase()}`,
-        message: `Delete "${resolveScheduleTitle(schedule)}"? This cannot be undone.`,
-        confirmLabel: "Delete",
+        title: t("schedules.deleteItem", { product: productName.toLowerCase() }),
+        message: t("schedules.deleteConfirm", { name: resolveScheduleTitle(schedule) }),
+        confirmLabel: t("workspace.fileActions.delete"),
         destructive: true,
       });
       if (!confirmed) {
@@ -125,7 +127,7 @@ function SchedulesTableRow({
       }
       await runAction("delete", () => mutations.deleteSchedule(id));
     })();
-  }, [runAction, mutations, id, schedule]);
+  }, [t, runAction, mutations, id, schedule]);
 
   return (
     <ScheduleRow

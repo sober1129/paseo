@@ -1,4 +1,4 @@
-import { test } from "../support/fixtures";
+import { expect, test } from "../support/fixtures";
 import {
   closeDiagramFullscreen,
   closeDiagramFullscreenFromOutside,
@@ -71,4 +71,60 @@ test("opens a Mermaid diagram fullscreen and closes it again", async ({ page }) 
   } finally {
     await agent.cleanup();
   }
+});
+
+test.describe("mobile inline diagrams", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("swiping on a tall diagram scrolls the conversation in both directions", async ({
+    page,
+  }) => {
+    const diagram = [
+      "```mermaid",
+      "flowchart TD",
+      Array.from({ length: 20 }, (_, i) => `N${i}`).join(" --> "),
+      "```",
+    ].join("\n");
+    const agent = await seedMockAgentWorkspace({
+      repoPrefix: "mermaid-touch-scroll-",
+      title: "Tall diagram",
+      featureValues: { mockAssistantResponses: [diagram] },
+    });
+    try {
+      await openAgentRoute(page, agent);
+      await requestDiagram(agent);
+      await waitForDiagramTurnToComplete(agent);
+      await expectCompletedDiagram(page, ["N0", "N19"]);
+      const canvas = page.getByTestId("mermaid-viewport-canvas");
+      const timeline = page.getByTestId("agent-chat-scroll");
+      const cdp = await page.context().newCDPSession(page);
+      for (const direction of [1, -1]) {
+        await canvas.evaluate((el) => el.scrollIntoView({ block: "center" }));
+        const { x, y } = await canvas.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          return { x: r.left + r.width / 2, y: innerHeight / 2 };
+        });
+        expect(
+          await canvas.evaluate(
+            (el, point) => el.contains(document.elementFromPoint(point.x, point.y)),
+            { x, y },
+          ),
+        ).toBe(true);
+        const before = await timeline.evaluate((el) => el.scrollTop);
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+        for (let step = 1; step <= 6; step++) {
+          await cdp.send("Input.dispatchTouchEvent", {
+            type: "touchMove",
+            touchPoints: [{ x, y: y + direction * 16 * step }],
+          });
+        }
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+        await expect
+          .poll(async () => (before - (await timeline.evaluate((el) => el.scrollTop))) * direction)
+          .toBeGreaterThan(24);
+      }
+    } finally {
+      await agent.cleanup();
+    }
+  });
 });

@@ -67,3 +67,13 @@ revisions. Browsers refresh on focus, tab selection and every 15 seconds while v
 This uses the existing browser-only shared-settings connection. Native/Electron packages
 need a configured gateway sync client before they can participate; building shared UI alone
 does not give those clients a sync endpoint. Back up favorites with the settings data.
+
+## Session title colors
+
+The session hover card contains five color dots (default, red, yellow, blue and green), without visible labels or a divider. Recent activity, favorites, workspace conversation rows and hover titles share the same color. Status text is unaffected. Default removes the override; light and dark themes use readable shades.
+
+`GET/PATCH /api/client-settings/session-colors` uses the existing shared-settings authentication and same-origin checks. PATCH accepts `{serverId, agentId, color}`, where color is one of the four names or `null` to restore default. Entries are keyed by both IDs, stored atomically in `settings/data/session-colors.json`, and exclude credentials and conversation content. Existing host settings and favorites formats remain unchanged.
+
+The web client applies changes after server acknowledgement and refreshes on focus, visibility and every 15 seconds while visible. Failed saves retain the confirmed color and show an error. Browsers must connect to the same shared-settings collection; native APK/Electron builds do not gain this gateway integration. The picker is in the desktop hover card; mobile web displays synchronized colors.
+
+Deployment requires both the web assets and `scripts/gateway-settings/server.mjs`. Back up the service file before replacement, restart only `paseo-settings.service`, and retain the data directory. Rollback restores the old service and web entry; it must not delete shared settings data or restart agent daemons.

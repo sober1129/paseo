@@ -500,25 +500,6 @@ export async function expectModelRowProfileActionBesideRow(
   await expect(row.getByRole("button")).toHaveCount(0);
 }
 
-/** The hover-revealed plus on an unprofiled model row opens a seeded profile form. */
-export async function expectCreateProfileFromModelRow(
-  page: Page,
-  input: { provider: string; modelId: string; modelLabel: string },
-): Promise<void> {
-  await modelRow(page, input).hover();
-  await pickerViewport(page)
-    .getByTestId(`model-create-profile-${input.provider}-${input.modelId}`)
-    .click();
-  const modal = editModal(page);
-  await expect(modal).toBeVisible({ timeout: 30_000 });
-  await expect(modal.getByRole("textbox", { name: "Name", exact: true })).toHaveValue(
-    input.modelLabel,
-  );
-  await expect(modal.getByRole("button", { name: `Model (${input.modelLabel})` })).toBeVisible();
-  await modal.getByRole("button", { name: "Cancel", exact: true }).click();
-  await expect(modal).toHaveCount(0, { timeout: 30_000 });
-}
-
 export async function selectModelRow(
   page: Page,
   input: { provider: string; modelId: string },
