@@ -8,6 +8,7 @@ import { isDeepStrictEqual } from "node:util";
 import type { Logger } from "pino";
 import pLimit, { type LimitFunction } from "p-limit";
 
+import { ProviderCatalogCache } from "./provider-catalog-cache.js";
 import { expandTilde } from "../../utils/path.js";
 import { withTimeout } from "../../utils/promise-timeout.js";
 import {
@@ -112,6 +113,7 @@ export interface ProviderSnapshotTransition {
 type ProviderSnapshotChangeListener = (transition: ProviderSnapshotTransition) => void;
 
 export interface ProviderSnapshotManagerOptions {
+  catalogCachePath?: string;
   logger: Logger;
   runtimeSettings?: AgentProviderRuntimeSettingsMap;
   providerOverrides?: Record<string, ProviderOverride>;
@@ -255,7 +257,11 @@ export class ProviderSnapshotManager {
   private readonly pluginProviders: PluginAgentClientRegistry;
   private pluginProvidersSettled = false;
 
+  private readonly catalogCache?: ProviderCatalogCache;
+
   constructor(options: ProviderSnapshotManagerOptions) {
+    if (options.catalogCachePath)
+      this.catalogCache = new ProviderCatalogCache(options.catalogCachePath, options.logger);
     this.logger = options.logger;
     this.pluginProviders = new PluginAgentClientRegistry(
       options.logger.child({ module: "plugin-providers" }),
@@ -689,7 +695,10 @@ export class ProviderSnapshotManager {
     // (background processes, sockets, etc.) get a chance to release even when
     // a given provider hasn't been touched yet during this daemon's lifetime.
     this.getAgentManagerProviderState();
-    await shutdownAgentClients(this.ownedClients, this.logger);
+    await Promise.all([
+      shutdownAgentClients(this.ownedClients, this.logger),
+      this.catalogCache?.flush(),
+    ]);
   }
 
   destroy(): void {
@@ -972,6 +981,13 @@ export class ProviderSnapshotManager {
         if (!isCurrent()) return;
         return this.refreshProvider({
           catalogOptions,
+          diskKey:
+            definition.catalogRefresh === "on_demand" && this.catalogCache
+              ? createHash("sha256")
+                  .update(JSON.stringify([key, definition.configuration]))
+                  .digest("hex")
+              : undefined,
+          force,
           provider,
           definition,
           initial,
@@ -995,6 +1011,8 @@ export class ProviderSnapshotManager {
   }
 
   private async refreshProvider(options: {
+    diskKey?: string;
+    force: boolean;
     catalogOptions: FetchCatalogOptions;
     provider: AgentProvider;
     definition: ProviderDefinition;
@@ -1026,7 +1044,14 @@ export class ProviderSnapshotManager {
             return null;
           }
 
-          return await definition.fetchCatalog(catalogOptions, client, context);
+          if (!options.force && options.diskKey) {
+            const cached = await this.catalogCache?.get(provider, options.diskKey);
+            if (cached) return { ...cached.catalog, fetchedAt: cached.fetchedAt };
+          }
+          return {
+            ...(await definition.fetchCatalog(catalogOptions, client, context)),
+            fetchedAt: undefined,
+          };
         },
       });
       if (!catalog) {
@@ -1041,7 +1066,8 @@ export class ProviderSnapshotManager {
           "Provider catalog contains repeated model IDs; retaining the first definition",
         );
       }
-      setEntry({
+      const fetchedAt = catalog.fetchedAt ?? new Date().toISOString();
+      const published = setEntry({
         ...base,
         defaultModeId:
           catalog.defaultModeId === undefined ? base.defaultModeId : catalog.defaultModeId,
@@ -1049,8 +1075,14 @@ export class ProviderSnapshotManager {
         enabled: true,
         models,
         modes: catalog.modes,
-        fetchedAt: new Date().toISOString(),
+        fetchedAt,
       });
+      if (published && !catalog.fetchedAt && options.diskKey) {
+        this.catalogCache?.set(provider, options.diskKey, {
+          fetchedAt,
+          catalog: { models, modes: catalog.modes, defaultModeId: catalog.defaultModeId },
+        });
+      }
     } catch (error) {
       const emitted = setEntry({
         ...base,

@@ -1,4 +1,4 @@
-import { selectMemberDraftTemplate } from "./conversation-layout";
+import { selectMemberDraftTemplate, splitConversationMember } from "./conversation-layout";
 import { assignPaneColors } from "@/styles/pane-colors";
 import { resolveTeamMemberPane, usePaneAppearanceStore } from "./pane-appearance-store";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -5516,6 +5516,82 @@ describe("Conversation-owned teams", () => {
         (tab) => tab.target.kind === "agent" || tab.target.kind === "scoped",
       ),
     ).toHaveLength(3);
+  });
+
+  it.each(["right", "bottom"] as const)(
+    "starts one member in the current conversation on a %s split",
+    async (position) => {
+      const store = createWorkspaceLayoutStore();
+      const key = "host:workspace";
+      const root = store.getState().newConversation(key, { kind: "agent", agentId: "captain" });
+      const id = store.getState().activeConversationByWorkspace[key]!;
+      const layout = () => store.getState().layoutByWorkspace[key]!;
+      const targetPaneId = findPaneContainingTab(layout().root, root)!.id;
+      await splitConversationMember(
+        store.getState,
+        key,
+        id,
+        { targetPaneId, position },
+        async (sessionId) => ({ sessionId, status: "active" }),
+      );
+      const drafts = collectAllTabs(layout().root).filter((t) => t.target.kind === "draft");
+      expect(drafts).toHaveLength(1);
+      expect(drafts[0]!.target).not.toHaveProperty("independent", true);
+      expect(findPaneContainingTab(layout().root, drafts[0]!.tabId)?.id).not.toBe(targetPaneId);
+      store.getState().convertDraftToAgent(key, drafts[0]!.tabId, "teammate");
+      expect(Object.keys(store.getState().conversationsByWorkspace[key]!)).toEqual([id]);
+      expect(store.getState().conversationsByWorkspace[key]![id]!.rootTabId).toBe(root);
+      expect(collectAllTabs(layout().root).filter((t) => t.target.kind === "agent")).toHaveLength(
+        2,
+      );
+    },
+  );
+
+  it.each(["ending", "ended"] as const)(
+    "does not start a member if the host reports %s before local history updates",
+    async (status) => {
+      const store = createWorkspaceLayoutStore();
+      const key = "host:workspace";
+      const root = store.getState().newConversation(key, { kind: "agent", agentId: "captain" });
+      const id = store.getState().activeConversationByWorkspace[key]!;
+      const layout = store.getState().layoutByWorkspace[key]!;
+      const targetPaneId = findPaneContainingTab(layout.root, root)!.id;
+      expect(
+        await splitConversationMember(
+          store.getState,
+          key,
+          id,
+          { targetPaneId, position: "right" },
+          async (sessionId) => ({ sessionId, status }),
+        ),
+      ).toBe("read-only");
+      expect(store.getState().layoutByWorkspace[key]).toBe(layout);
+    },
+  );
+
+  it("does not add a teammate to a different conversation if navigation wins the team read", async () => {
+    const store = createWorkspaceLayoutStore();
+    const key = "host:workspace";
+    const root = store.getState().newConversation(key, { kind: "agent", agentId: "captain" });
+    const id = store.getState().activeConversationByWorkspace[key]!;
+    const layout = store.getState().layoutByWorkspace[key]!;
+    const targetPaneId = findPaneContainingTab(layout.root, root)!.id;
+    await splitConversationMember(
+      store.getState,
+      key,
+      id,
+      { targetPaneId, position: "right" },
+      async (sessionId) => {
+        store.getState().newConversation(key, { kind: "agent", agentId: "other" });
+        return { sessionId, status: "active" };
+      },
+    );
+    expect(
+      collectAllTabs(store.getState().layoutByWorkspace[key]!.root).some(
+        (tab) => tab.target.kind === "draft",
+      ),
+    ).toBe(false);
+    expect(store.getState().conversationsByWorkspace[key]![id]!.layout).toBe(layout);
   });
 
   it("gives each conversation a separate layout and restores its own member panes", () => {

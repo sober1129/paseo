@@ -41,7 +41,7 @@ import { generateDraftId } from "@/stores/draft-keys";
 import { NewTabLauncherProvider, type NewTabLauncher } from "@/workspace-tabs/launcher";
 import { scopeWorkspaceTabTarget } from "@/workspace-tabs/scope";
 import type { WorkspaceTabTarget } from "@/workspace-tabs/model";
-import { buildWorkspaceTabPersistenceKey } from "@/workspace-tabs/model";
+import { buildWorkspaceTabPersistenceKey, isIndependentAgentTab } from "@/workspace-tabs/model";
 import { WorkspaceTeamProvider } from "./workspace-team-context";
 import { TeamMemberCard } from "./team-member-card";
 import { useWorkspaceTeamState } from "./use-workspace-team";
@@ -70,6 +70,7 @@ function isMemberBound(
   return (
     Boolean(member && teamContext?.team?.sessionId) ||
     (conversationSlot &&
+      !isIndependentAgentTab(pane.target) &&
       pane.host === "main" &&
       (pane.target.kind === "agent" || pane.target.kind === "draft"))
   );
@@ -202,7 +203,8 @@ export function WorkspacePaneSession({ children }: { children: ReactNode }) {
         const open = (target: WorkspaceTabTarget) =>
           destination.kind === "replace" ? pane.retargetCurrentTab(target) : pane.openTab(target);
         if (selection.kind === "target") return open(selection.target);
-        if (selection.kind === "agent") return open({ kind: "draft", draftId: generateDraftId() });
+        if (selection.kind === "agent")
+          return open({ kind: "draft", draftId: generateDraftId(), independent: true });
         if (
           selection.kind !== "terminal" ||
           !client ||
@@ -389,12 +391,16 @@ function PaneConnectionNotice({
   return (
     <>
       {" "}
-      {context?.error && (
-        <Pressable onPress={retryTeam}>
-          <Text style={styles.offline}>
-            {context.error} · {t("workspace.team.retry")}
-          </Text>
-        </Pressable>
+      {context?.team?.status && context.team.status !== "active" ? (
+        <Text style={styles.offline}>{t("conversation.readOnly")}</Text>
+      ) : (
+        context?.error && (
+          <Pressable onPress={retryTeam}>
+            <Text style={styles.offline}>
+              {context.error} · {t("workspace.team.retry")}
+            </Text>
+          </Pressable>
+        )
       )}
       {scopeBound && !connected && (
         <Text style={styles.offline}>{t("workspace.crossHost.offline")}</Text>
@@ -447,12 +453,18 @@ function usePaneTeam({
       ).length > 1,
     );
   });
+  const independent = isIndependentAgentTab(pane.target);
   const {
-    context,
+    context: workspaceTeamContext,
     connected: ownerConnected,
     supported: supportsTeams,
     retry,
-  } = useWorkspaceTeamState(owner.serverId, owner.workspaceId, active && isWorkspaceFocused);
+  } = useWorkspaceTeamState(
+    owner.serverId,
+    owner.workspaceId,
+    active && isWorkspaceFocused && !independent,
+  );
+  const context = independent ? null : workspaceTeamContext;
   const team = context?.team;
   const executeTeam = context?.execute;
   const member = team?.members.find(
@@ -460,6 +472,8 @@ function usePaneTeam({
   );
   const joinBlocked =
     (!conversation && !hasSplit && !team?.members.length) ||
+    Boolean(team?.status && team.status !== "active") ||
+    Boolean(conversation && (conversation.id !== team?.sessionId || !memberPaneId)) ||
     Boolean(conversation?.endedAt) ||
     Boolean(conversation && !isRoot && !team?.captainId);
   useEffect(() => {

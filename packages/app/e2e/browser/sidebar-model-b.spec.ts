@@ -1,6 +1,8 @@
 import { test, expect, type Page } from "../support/fixtures";
+import { installDaemonWebSocketGate } from "../support/helpers/daemon-websocket-gate";
+import { submitMessage } from "../support/helpers/composer";
 import { gotoAppShell } from "../support/helpers/app";
-import { gotoWorkspace, clickNewTerminal } from "../support/helpers/launcher";
+import { gotoWorkspace, clickNewChat, clickNewTerminal } from "../support/helpers/launcher";
 import { seedWorkspace, type SeededWorkspace } from "../support/helpers/seed-client";
 import { seedMockAgentWorkspace } from "../support/helpers/mock-agent";
 import { getServerId } from "../support/helpers/server-id";
@@ -25,6 +27,18 @@ function projectNewWorktreeIcon(page: Page, projectKey: string) {
   return page.getByTestId(`sidebar-project-new-worktree-${projectEquivalenceViewKey(projectKey)}`);
 }
 
+async function selectMockDraftModel(page: Page, modelId: string) {
+  await page.getByTestId("combined-model-selector").filter({ visible: true }).click();
+  const reasoningModelLink = page.getByTestId("composer-open-model-list");
+  const provider = page.getByTestId("model-provider-mock");
+  const model = page.getByTestId(`model-row-mock-${modelId}`);
+  await expect(reasoningModelLink.or(provider).or(model).first()).toBeVisible();
+  if (await reasoningModelLink.isVisible()) await reasoningModelLink.click();
+  await expect(provider.or(model).first()).toBeVisible();
+  if (await provider.isVisible()) await provider.click();
+  await model.click();
+}
+
 async function seedSecondWorkspace(seeded: SeededWorkspace, title: string): Promise<string> {
   const created = await seeded.client.createWorkspace({
     source: { kind: "directory", path: seeded.repoPath, projectId: seeded.projectId },
@@ -38,6 +52,87 @@ async function seedSecondWorkspace(seeded: SeededWorkspace, title: string): Prom
 
 test.describe("Model B sidebar shape", () => {
   test.describe.configure({ timeout: 180_000 });
+
+  test("the project plus creates the conversation with the model selected before the first message", async ({
+    page,
+  }) => {
+    const project = await seedWorkspace({ repoPrefix: "sidebar-first-send-" });
+    const gate = await installDaemonWebSocketGate(page);
+    try {
+      await page.addInitScript(() =>
+        localStorage.setItem(
+          "@paseo:create-agent-preferences",
+          JSON.stringify({
+            provider: "mock",
+            providerPreferences: { mock: { model: "one-minute-stream" } },
+          }),
+        ),
+      );
+      await gotoAppShell(page);
+      await waitForSidebarHydration(page);
+      await projectRow(page, project.projectKey).filter({ visible: true }).first().hover();
+      await projectNewWorktreeIcon(page, project.projectKey)
+        .filter({ visible: true })
+        .first()
+        .click();
+      await selectMockDraftModel(page, "ten-second-stream");
+      expect(gate.getClientRequests("agent.create.request")).toHaveLength(0);
+      const prompt = "Check the draft creation flow.";
+      await submitMessage(page, prompt);
+      await expect(
+        page.getByTestId("user-message").filter({ hasText: prompt }).last(),
+      ).toBeVisible();
+      expect(gate.getClientRequests("agent.create.request")).toMatchObject([
+        { config: { provider: "mock", model: "ten-second-stream" }, initialPrompt: prompt },
+      ]);
+
+      // The toolbar plus should open a sibling draft under this same conversation.
+      const previousTab = page
+        .locator('[data-testid^="workspace-tab-agent_"]')
+        .filter({ visible: true })
+        .first();
+      await expect(previousTab).toBeVisible();
+      const previousTabId = (await previousTab.getAttribute("data-testid"))!;
+      const conversations = page.locator(
+        '[data-testid^="sidebar-conversations-"] [data-testid^="sidebar-conversation-"][aria-selected]',
+      );
+      await expect(conversations.first()).toBeVisible();
+      const rowsBefore = await conversations.count();
+      const firstAgent = previousTabId.slice("workspace-tab-agent_".length);
+      const recent = page
+        .locator(`[data-testid^="sidebar-active-session-"][data-testid$="-${firstAgent}"]`)
+        .first();
+      await recent.dblclick();
+      const name = "Renamed from recent activity";
+      await page.getByTestId("sidebar-active-rename-modal-input").fill(name);
+      await page.getByTestId("sidebar-active-rename-modal-submit").click();
+      await expect(recent).toContainText(name);
+      await expect(conversations.filter({ hasText: name })).toHaveCount(1);
+      await clickNewChat(page);
+      await expect(page.getByTestId(previousTabId)).toBeVisible();
+      await selectMockDraftModel(page, "one-minute-stream");
+      expect(gate.getClientRequests("agent.create.request")).toHaveLength(1);
+      await submitMessage(page, "Run in the second tab.");
+      await expect(
+        page.getByTestId("user-message").filter({ hasText: "Run in the second tab." }).last(),
+      ).toBeVisible();
+      expect(gate.getClientRequests("agent.create.request")[1]).toMatchObject({
+        config: { provider: "mock", model: "one-minute-stream" },
+      });
+      await expect(page.getByTestId(previousTabId)).toBeVisible();
+      await expect(conversations).toHaveCount(rowsBefore);
+      const agentTabs = page
+        .locator('[data-testid^="workspace-tab-agent_"]')
+        .filter({ visible: true });
+      await expect(agentTabs).toHaveCount(2);
+      await page.reload();
+      await expect(agentTabs).toHaveCount(2);
+      await expect(conversations).toHaveCount(rowsBefore);
+    } finally {
+      gate.restore();
+      await project.cleanup();
+    }
+  });
 
   test("git and non-git projects both render as expandable parents, both show a per-row New workspace icon, and the global button covers both", async ({
     page,

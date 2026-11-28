@@ -16,7 +16,10 @@ test("titles a blank conversation after its first turn using the current metadat
   const manager = new AgentManager({
     registry: storage,
     logger,
-    clients: { codex: createTestAgentClient("codex") },
+    clients: {
+      codex: createTestAgentClient("codex"),
+      antigravity: createTestAgentClient("antigravity"),
+    },
   });
   const generate = vi.fn(async (_options: GenerateBranchNameFromFirstAgentContextOptions) => ({
     title: "检查预览页测试问题",
@@ -30,9 +33,13 @@ test("titles a blank conversation after its first turn using the current metadat
     readDaemonConfig: () => ({ metadataGeneration: { providers: [{ provider: "codex", model }] } }),
     generate,
   });
-  const agent = await manager.createAgent({ provider: "codex", cwd: dir }, undefined, {
-    workspaceId: "existing-workspace",
-  });
+  const agent = await manager.createAgent(
+    { provider: "antigravity", model: "gemini-4-neon-medium", cwd: dir },
+    undefined,
+    {
+      workspaceId: "existing-workspace",
+    },
+  );
   try {
     for await (const _event of manager.streamAgent(agent.id, "https://example.test/ 看看测试问题", {
       clientMessageId: "first",
@@ -44,6 +51,7 @@ test("titles a blank conversation after its first turn using the current metadat
     );
     expect(generate).toHaveBeenCalledTimes(1);
     expect(generate.mock.calls[0]?.[0]).toMatchObject({
+      currentSelection: { provider: "antigravity", model: "gemini-4-neon-medium" },
       daemonConfig: {
         metadataGeneration: { providers: [{ provider: "codex", model: "chosen-model" }] },
       },

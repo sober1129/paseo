@@ -2,6 +2,7 @@ import { en, type TranslationResources } from "./en";
 import { pluginSettings } from "./plugin-settings";
 
 export const fr: TranslationResources = {
+  conversationQuota: en.conversationQuota,
   schedules: en.schedules,
   scheduleCadence: en.scheduleCadence,
   sidebarCopy: en.sidebarCopy,
@@ -271,7 +272,7 @@ export const fr: TranslationResources = {
       off: "Désactivé",
     },
     mode: {
-      codexLabels: en.agentControls.mode.codexLabels,
+      labels: en.agentControls.mode.labels,
       title: "Mode",
       searchPlaceholder: "Rechercher un mode…",
       selectWithValue: "Choisir le mode de l’agent ({{value}})",
@@ -446,6 +447,15 @@ export const fr: TranslationResources = {
         started: "Commencée",
         completed: "Terminée",
       },
+    },
+    quoteSelection: "Citer",
+    forward: {
+      notePlaceholder: "Ajouter une note (facultatif)",
+      noteHeading: "Note complémentaire",
+      tooLong: "Le message et la note doivent tenir dans 40 000 caractères.",
+      title: "Transférer à un coéquipier",
+      sent: "Transféré à @{{alias}}",
+      invalid: "Choisissez un message de 1 à 40 000 caractères.",
     },
     turnFooter: {
       workedFor: "A travaillé pendant {{duration}}",
@@ -1730,6 +1740,10 @@ export const fr: TranslationResources = {
     },
   },
   modelSelector: {
+    favorites: "Modèles favoris",
+    favoriteModel: "Ajouter {{model}} aux favoris",
+    unfavoriteModel: "Retirer {{model}} des favoris",
+    favoritesFull: "Retirez un favori pour en ajouter un autre",
     detailsFor: en.modelSelector.detailsFor,
     title: "Sélectionner le fournisseur",
     selectModel: "Sélectionner le modèle",
@@ -2215,7 +2229,7 @@ export const fr: TranslationResources = {
     metadataGeneration: {
       title: "Génération de métadonnées",
       description:
-        "Choisissez le modèle utilisé par Paseo pour les titres d’espaces de travail, les noms de branches, les messages de commit et les brouillons de pull request",
+        "Choisissez le modèle et les instructions utilisés par Paseo pour les titres d’espaces de travail, les noms de branches, les messages de commit et les brouillons de pull request",
       selection: "Sélection du modèle",
       automatic: "Automatique",
       preferred: "Manuel",
@@ -2223,6 +2237,10 @@ export const fr: TranslationResources = {
       preferredHint: "Choisissez le modèle utilisé par Paseo",
       model: "Modèle",
       fallbackHint: "S’il est indisponible, Paseo utilise un autre modèle disponible",
+      instructions: "Instructions",
+      instructionsHint: "Appliquées à toutes les métadonnées générées sur cet hôte",
+      instructionsPlaceholder:
+        "Exemple : Écrire en français. Garder une formulation cohérente entre les titres et les commits. Ne pas utiliser de tirets cadratins.",
       docs: "Documentation",
       saveError: "Impossible de mettre à jour la génération de métadonnées",
     },

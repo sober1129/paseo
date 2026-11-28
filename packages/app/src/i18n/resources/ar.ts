@@ -2,6 +2,7 @@ import { en, type TranslationResources } from "./en";
 import { pluginSettings } from "./plugin-settings";
 
 export const ar: TranslationResources = {
+  conversationQuota: en.conversationQuota,
   schedules: en.schedules,
   scheduleCadence: en.scheduleCadence,
   sidebarCopy: en.sidebarCopy,
@@ -264,7 +265,7 @@ export const ar: TranslationResources = {
       off: "عن",
     },
     mode: {
-      codexLabels: en.agentControls.mode.codexLabels,
+      labels: en.agentControls.mode.labels,
       title: "وضع",
       searchPlaceholder: "أوضاع البحث...",
       selectWithValue: "حدد وضع الوكيل ({{value}})",
@@ -437,6 +438,15 @@ export const ar: TranslationResources = {
         started: "بدأت",
         completed: "اكتملت",
       },
+    },
+    quoteSelection: "اقتباس",
+    forward: {
+      notePlaceholder: "إضافة ملاحظة (اختياري)",
+      noteHeading: "ملاحظة إضافية",
+      tooLong: "يجب ألا يتجاوز مجموع الرسالة والملاحظة 40,000 حرف.",
+      title: "إعادة التوجيه إلى زميل",
+      sent: "تمت إعادة التوجيه إلى @{{alias}}",
+      invalid: "اختر رسالة نصية يتراوح طولها بين حرف واحد و40,000 حرف.",
     },
     turnFooter: {
       workedFor: "عمل لمدة {{duration}}",
@@ -1684,6 +1694,10 @@ export const ar: TranslationResources = {
     },
   },
   modelSelector: {
+    favorites: "النماذج المفضلة",
+    favoriteModel: "إضافة {{model}} إلى المفضلة",
+    unfavoriteModel: "إزالة {{model}} من المفضلة",
+    favoritesFull: "أزل نموذجًا قبل إضافة آخر",
     detailsFor: en.modelSelector.detailsFor,
     title: "حدد المزود",
     selectModel: "حدد النموذج",
@@ -2165,7 +2179,7 @@ export const ar: TranslationResources = {
     metadataGeneration: {
       title: "إنشاء البيانات الوصفية",
       description:
-        "اختر النموذج الذي يستخدمه Paseo لعناوين مساحات العمل وأسماء الفروع ورسائل الالتزام ومسودات طلبات السحب",
+        "اختر النموذج والتعليمات التي يستخدمها Paseo لعناوين مساحات العمل وأسماء الفروع ورسائل الالتزام ومسودات طلبات السحب",
       selection: "اختيار النموذج",
       automatic: "تلقائي",
       preferred: "يدوي",
@@ -2173,6 +2187,10 @@ export const ar: TranslationResources = {
       preferredHint: "اختر النموذج الذي يستخدمه Paseo",
       model: "النموذج",
       fallbackHint: "إذا لم يكن متاحًا، يستخدم Paseo نموذجًا آخر متاحًا",
+      instructions: "التعليمات",
+      instructionsHint: "تُطبَّق على جميع البيانات الوصفية المنشأة على هذا المضيف",
+      instructionsPlaceholder:
+        "مثال: اكتب باللغة العربية. حافظ على أسلوب متسق بين العناوين ورسائل الالتزام. لا تستخدم الشرطات الطويلة.",
       docs: "الوثائق",
       saveError: "تعذر تحديث إنشاء البيانات الوصفية",
     },

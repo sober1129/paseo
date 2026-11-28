@@ -115,6 +115,53 @@ test.describe("Cross-provider model search", () => {
     }
   });
 
+  test("five pinned favorites survive refresh and select across providers", async ({ page }) => {
+    const provider = await seedModelProvider(LARGE_CATALOG);
+    const profile = await seedAgentProfiles([ROOT_VIEW_PROFILE]);
+    const workspace = await seedWorkspace({ repoPrefix: "model-favorites-" });
+    try {
+      await gotoWorkspace(page, workspace.workspaceId);
+      await clickNewChat(page);
+      await expectComposerVisible(page);
+      await openModelPicker(page);
+      await searchAllModels(page, "ten second stream");
+      await page.getByTestId("model-star-mock-ten-second-stream").click();
+      await searchAllModels(page, "bulk model");
+      const list = page.getByTestId("compact-model-list");
+      const row = page.getByTestId("model-row-mock-bulk-bulk-0");
+      const viewport = await list.boundingBox();
+      const item = await row.boundingBox();
+      expect(viewport!.height).toBeLessThanOrEqual(item!.height * 6 + 1);
+      const stars = list.locator('[data-testid^="model-star-mock-bulk-"]');
+      for (let i = 0; i < 4; i++) await stars.nth(i).click();
+      const pinned = page.getByTestId("model-favorites");
+      await expect(
+        pinned.getByRole("button", { name: "Mock Load Test · Ten second stream" }),
+      ).toBeVisible();
+      await expect(stars.nth(4)).toBeDisabled();
+      const top = (await pinned.boundingBox())!.y;
+      await list.evaluate((element) => (element.scrollTop = element.scrollHeight));
+      await expect(row).not.toBeInViewport();
+      expect((await pinned.boundingBox())!.y).toBeCloseTo(top, 0);
+      await page.getByTestId("model-unpin-mock-bulk-bulk-0").click();
+      await searchAllModels(page, "bulk model 199");
+      await page.getByTestId("model-star-mock-bulk-bulk-199").click();
+      await expect(pinned.getByTestId("model-pick-favorite-mock-bulk:bulk-199")).toBeVisible();
+      await reloadSavedDraft(page);
+      await openModelPicker(page);
+      await expect(pinned.locator('[data-testid^="model-pick-favorite-"]')).toHaveCount(5);
+      await expect(pinned.getByTestId("model-pick-favorite-mock-bulk:bulk-0")).toHaveCount(0);
+      await pinned.getByTestId("model-pick-favorite-mock-bulk:bulk-199").click();
+      await expect(page.getByTestId("combined-model-selector").first()).toContainText(
+        "Bulk model 199",
+      );
+    } finally {
+      await workspace.cleanup();
+      await profile.restore();
+      await provider.restore();
+    }
+  });
+
   test("desktop search keeps its frame stable and virtualizes a host-wide catalog", async ({
     page,
   }) => {

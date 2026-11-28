@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { i18n } from "@/i18n/i18next";
 import { formatAgentModeLabel, formatThinkingOptionLabel } from "./labels";
 
 describe("formatAgentModeLabel", () => {
@@ -8,6 +9,23 @@ describe("formatAgentModeLabel", () => {
     expect(formatAgentModeLabel({ id: "auto-review", label: "Auto-review" })).toBe("Auto-review");
     expect(formatAgentModeLabel({ id: "read_only", label: "read_only" })).toBe("Read only");
     expect(formatAgentModeLabel({ id: "acceptEdits", label: "acceptEdits" })).toBe("Accept edits");
+  });
+
+  it("uses the same localized full-access label for Codex and Antigravity", async () => {
+    const previousLanguage = i18n.language;
+    try {
+      await i18n.changeLanguage("zh-CN");
+      const mode = { id: "full-access", label: "Full access" };
+      expect(formatAgentModeLabel(mode, "codex")).toBe("完全访问");
+      expect(formatAgentModeLabel(mode, "antigravity")).toBe("完全访问");
+      expect(formatAgentModeLabel({ id: "auto", label: "Automatic" }, "antigravity")).toBe(
+        "Automatic",
+      );
+      await i18n.changeLanguage("en");
+      expect(formatAgentModeLabel(mode, "antigravity")).toBe("Full access");
+    } finally {
+      await i18n.changeLanguage(previousLanguage);
+    }
   });
 
   it("splits compact mode ids when no provider label is available", () => {

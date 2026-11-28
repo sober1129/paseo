@@ -2,6 +2,7 @@ import { en, type TranslationResources } from "./en";
 import { pluginSettings } from "./plugin-settings";
 
 export const ru: TranslationResources = {
+  conversationQuota: en.conversationQuota,
   schedules: en.schedules,
   scheduleCadence: en.scheduleCadence,
   sidebarCopy: en.sidebarCopy,
@@ -266,7 +267,7 @@ export const ru: TranslationResources = {
       off: "Выключено",
     },
     mode: {
-      codexLabels: en.agentControls.mode.codexLabels,
+      labels: en.agentControls.mode.labels,
       title: "Режим",
       searchPlaceholder: "Поиск режимов...",
       selectWithValue: "Выбрать режим агента ({{value}})",
@@ -441,6 +442,15 @@ export const ru: TranslationResources = {
         started: "Начата",
         completed: "Завершена",
       },
+    },
+    quoteSelection: "Цитировать",
+    forward: {
+      notePlaceholder: "Добавить комментарий (необязательно)",
+      noteHeading: "Комментарий к пересылке",
+      tooLong: "Общая длина сообщения и комментария не должна превышать 40 000 символов.",
+      title: "Переслать участнику команды",
+      sent: "Переслано @{{alias}}",
+      invalid: "Выберите текстовое сообщение длиной от 1 до 40 000 символов.",
     },
     turnFooter: {
       workedFor: "Время работы: {{duration}}",
@@ -1714,6 +1724,10 @@ export const ru: TranslationResources = {
     },
   },
   modelSelector: {
+    favorites: "Избранные модели",
+    favoriteModel: "Добавить {{model}} в избранное",
+    unfavoriteModel: "Убрать {{model}} из избранного",
+    favoritesFull: "Удалите одну модель, чтобы добавить другую",
     detailsFor: en.modelSelector.detailsFor,
     title: "Выберите провайдера",
     selectModel: "Выберите модель",
@@ -2199,7 +2213,7 @@ export const ru: TranslationResources = {
     metadataGeneration: {
       title: "Генерация метаданных",
       description:
-        "Выберите модель, которую Paseo будет использовать для названий рабочих пространств и веток, сообщений коммитов и черновиков PR",
+        "Выберите модель и инструкции, которые Paseo будет использовать для названий рабочих пространств и веток, сообщений коммитов и черновиков PR",
       selection: "Выбор модели",
       automatic: "Автоматически",
       preferred: "Вручную",
@@ -2207,6 +2221,10 @@ export const ru: TranslationResources = {
       preferredHint: "Выберите модель, которую использует Paseo",
       model: "Модель",
       fallbackHint: "Если она недоступна, Paseo использует другую доступную модель",
+      instructions: "Инструкции",
+      instructionsHint: "Применяются ко всем метаданным, создаваемым на этом хосте",
+      instructionsPlaceholder:
+        "Пример: Пиши на русском языке. Сохраняй единый стиль в названиях и коммитах. Не используй длинное тире.",
       docs: "Документация",
       saveError: "Не удалось обновить настройки генерации метаданных",
     },

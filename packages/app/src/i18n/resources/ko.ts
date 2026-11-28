@@ -2,6 +2,7 @@ import { en, type TranslationResources } from "./en";
 import { pluginSettings } from "./plugin-settings";
 
 export const ko: TranslationResources = {
+  conversationQuota: en.conversationQuota,
   schedules: en.schedules,
   scheduleCadence: en.scheduleCadence,
   sidebarCopy: en.sidebarCopy,
@@ -264,7 +265,7 @@ export const ko: TranslationResources = {
       off: "꺼짐",
     },
     mode: {
-      codexLabels: en.agentControls.mode.codexLabels,
+      labels: en.agentControls.mode.labels,
       title: "모드",
       searchPlaceholder: "모드 검색...",
       selectWithValue: "에이전트 모드 선택 ({{value}})",
@@ -438,6 +439,15 @@ export const ko: TranslationResources = {
         started: "시작됨",
         completed: "완료됨",
       },
+    },
+    quoteSelection: "인용",
+    forward: {
+      notePlaceholder: "메시지 추가 (선택)",
+      noteHeading: "추가 메시지",
+      tooLong: "원문과 추가 메시지의 합계는 40,000자 이하여야 합니다.",
+      title: "팀원에게 전달",
+      sent: "@{{alias}} 님에게 전달했습니다",
+      invalid: "1~40,000자의 텍스트 메시지를 선택하세요.",
     },
     turnFooter: {
       workedFor: "작업 시간 {{duration}}",
@@ -1694,6 +1704,10 @@ export const ko: TranslationResources = {
     },
   },
   modelSelector: {
+    favorites: "즐겨찾는 모델",
+    favoriteModel: "{{model}} 즐겨찾기에 추가",
+    unfavoriteModel: "{{model}} 즐겨찾기에서 삭제",
+    favoritesFull: "추가하려면 하나를 먼저 삭제하세요",
     detailsFor: en.modelSelector.detailsFor,
     title: "프로바이더 선택",
     selectModel: "모델 선택",
@@ -2175,7 +2189,7 @@ export const ko: TranslationResources = {
     metadataGeneration: {
       title: "메타데이터 생성",
       description:
-        "워크스페이스 제목, 브랜치 이름, 커밋 메시지 및 풀 리퀘스트 초안에 사용할 모델을 선택하세요",
+        "워크스페이스 제목, 브랜치 이름, 커밋 메시지 및 풀 리퀘스트 초안에 사용할 모델과 지침을 선택하세요",
       selection: "모델 선택",
       automatic: "자동",
       preferred: "수동",
@@ -2183,6 +2197,10 @@ export const ko: TranslationResources = {
       preferredHint: "Paseo에서 사용할 모델을 선택하세요",
       model: "모델",
       fallbackHint: "사용할 수 없으면 Paseo가 다른 사용 가능한 모델을 사용합니다",
+      instructions: "지침",
+      instructionsHint: "이 호스트에서 생성되는 모든 메타데이터에 적용됩니다",
+      instructionsPlaceholder:
+        "예: 한국어로 작성하세요. 제목과 커밋 메시지의 문체를 일관되게 유지하세요. 긴 대시(—)는 사용하지 마세요.",
       docs: "문서",
       saveError: "메타데이터 생성을 업데이트할 수 없습니다",
     },

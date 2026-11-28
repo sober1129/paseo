@@ -12,13 +12,9 @@ import { filterSelectableModels } from "./model-catalog";
 
 export interface ProviderSelectionModelRow extends Pick<
   AgentModelDefinition,
-  "contextWindowMaxTokens" | "thinkingOptions" | "defaultThinkingOptionId"
+  "aliases" | "contextWindowMaxTokens" | "thinkingOptions" | "defaultThinkingOptionId"
 > {
-  /**
-   * Row identity — `provider:modelId`. Used as the React key and as the row's
-   * stable handle across list rebuilds. The name is historical; it has nothing
-   * to do with the removed favourites feature.
-   */
+  /** Stable provider:modelId identity for model rows and favorites. */
   favoriteKey: string;
   provider: string;
   providerLabel: string;
@@ -68,6 +64,7 @@ function buildModelRows(
     providerLabel,
     modelId: model.id,
     modelLabel: model.label,
+    aliases: model.aliases,
     description: model.description ?? model.id,
     isDefault: model.isDefault,
     contextWindowMaxTokens: model.contextWindowMaxTokens,

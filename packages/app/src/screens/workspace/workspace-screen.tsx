@@ -2,7 +2,12 @@ import { i18n } from "@/i18n/i18next";
 import { ConversationScheduleAction } from "./conversation-schedule";
 import { WorkspaceFilePanelToggleProvider } from "./workspace-file-panel-context";
 import { findPaneContainingTab } from "@/stores/workspace-layout-actions";
-import { activeConversation, conversationTarget } from "@/stores/conversation-layout";
+import { useHostFeature } from "@/runtime/host-features";
+import {
+  activeConversation,
+  conversationTarget,
+  splitConversationMember,
+} from "@/stores/conversation-layout";
 import { ConversationActions } from "./conversation-bar";
 import {
   WorkspaceComposerEditingSessionsProvider,
@@ -1000,6 +1005,7 @@ function WorkspaceScreenContent({
   });
 
   const client = useHostRuntimeClient(normalizedServerId);
+  const sessionTeams = useHostFeature(normalizedServerId, "sessionTeams");
   const isConnected = useHostRuntimeIsConnected(normalizedServerId);
   const supportsProvidersSnapshot = useSessionStore(
     (state) => state.sessions[normalizedServerId]?.serverInfo?.features?.providersSnapshot === true,
@@ -1457,6 +1463,7 @@ function WorkspaceScreenContent({
       const draft = normalizeWorkspaceTabTarget({
         kind: "draft",
         draftId: trimNonEmpty(input?.draftId) ?? generateDraftId(),
+        independent: true,
       });
       invariant(draft?.kind === "draft", "Draft tab target must be valid");
       const target = input?.ambient ? draft : bindTargetToPane(draft, input);
@@ -1857,6 +1864,7 @@ function WorkspaceScreenContent({
         openTarget({
           kind: "draft",
           draftId: generateDraftId(),
+          independent: true,
         });
         return;
       }
@@ -1951,18 +1959,42 @@ function WorkspaceScreenContent({
     [navigateToTabId],
   );
 
-  // The new pane opens empty and the user picks what goes in it from the launcher.
-  // Seeding a draft here guessed for them, and guessed "new agent" every time.
-  const handleCreateEmptySplit = useCallback(
-    (input: { targetPaneId: string; position: "left" | "right" | "top" | "bottom" }) => {
-      if (!persistenceKey) {
+  const handleCreateSplit = useStableEvent(
+    async (input: {
+      targetPaneId: string;
+      position: "left" | "right" | "top" | "bottom";
+      tabId?: string;
+    }) => {
+      if (!persistenceKey) return;
+      const store = useWorkspaceLayoutStore;
+      const conversation = activeConversation(store.getState(), persistenceKey);
+      if (!conversation) {
+        if (sessionTeams) {
+          toast.show(t("common.states.loading"));
+        } else if (input.tabId) {
+          splitWorkspacePane(persistenceKey, { ...input, tabId: input.tabId });
+        } else {
+          splitWorkspacePaneEmpty(persistenceKey, input);
+        }
         return;
       }
-      if (useWorkspaceLayoutStore.getState().activeConversationByWorkspace[persistenceKey]) {
-        useWorkspaceLayoutStore.getState().addConversationMember(persistenceKey, undefined, input);
-      } else splitWorkspacePaneEmpty(persistenceKey, input);
+      if (!client) {
+        toast.error(t("workspace.terminal.hostDisconnected"));
+        return;
+      }
+      try {
+        const result = await splitConversationMember(
+          store.getState,
+          persistenceKey,
+          conversation.id,
+          input,
+          (id) => client.workspaceTeam(normalizedWorkspaceId, { kind: "read" }, id),
+        );
+        if (result === "read-only") toast.show(t("conversation.readOnly"));
+      } catch (error) {
+        toast.error(String(error));
+      }
     },
-    [persistenceKey, splitWorkspacePaneEmpty],
   );
 
   const killTerminalAsync = killTerminalMutation.mutateAsync;
@@ -2846,7 +2878,7 @@ function WorkspaceScreenContent({
       }
 
       if (action.id === "workspace.pane.split.right") {
-        handleCreateEmptySplit({
+        handleCreateSplit({
           targetPaneId: focusedPane.id,
           position: "right",
         });
@@ -2854,7 +2886,7 @@ function WorkspaceScreenContent({
       }
 
       if (action.id === "workspace.pane.split.down") {
-        handleCreateEmptySplit({
+        handleCreateSplit({
           targetPaneId: focusedPane.id,
           position: "bottom",
         });
@@ -2898,7 +2930,7 @@ function WorkspaceScreenContent({
     [
       focusWorkspacePane,
       handleClosePane,
-      handleCreateEmptySplit,
+      handleCreateSplit,
       moveWorkspaceTabToPane,
       persistenceKey,
       focusedPaneTabState.activeTabId,
@@ -3261,22 +3293,6 @@ function WorkspaceScreenContent({
     [activeTabDescriptor?.tabId, closingTabIds, hoveredCloseTabKey, tabs],
   );
 
-  const handleSplitPane = useCallback(
-    function handleSplitPane(input: {
-      tabId: string;
-      targetPaneId: string;
-      position: "left" | "right" | "top" | "bottom";
-    }) {
-      if (!persistenceKey) {
-        return;
-      }
-      if (useWorkspaceLayoutStore.getState().activeConversationByWorkspace[persistenceKey]) {
-        useWorkspaceLayoutStore.getState().addConversationMember(persistenceKey, undefined, input);
-      } else splitWorkspacePane(persistenceKey, input);
-    },
-    [persistenceKey, splitWorkspacePane],
-  );
-
   const handleMoveTabToPane = useCallback(
     function handleMoveTabToPane(tabId: string, toPaneId: string) {
       if (!persistenceKey) {
@@ -3565,8 +3581,8 @@ function WorkspaceScreenContent({
         onCreateNewTab={handleCreateNewTab}
         buildPaneContentModel={buildDesktopPaneContentModel}
         onFocusPane={handleFocusPane}
-        onSplitPane={handleSplitPane}
-        onSplitPaneEmpty={handleCreateEmptySplit}
+        onSplitPane={handleCreateSplit}
+        onSplitPaneEmpty={handleCreateSplit}
         onMoveTabToPane={handleMoveTabToPane}
         onSelectTabInPane={selectTabInPane}
         onResizeSplit={handleResizePaneSplit}
@@ -3602,8 +3618,7 @@ function WorkspaceScreenContent({
     handleCreateNewTab,
     buildDesktopPaneContentModel,
     handleFocusPane,
-    handleSplitPane,
-    handleCreateEmptySplit,
+    handleCreateSplit,
     handleMoveTabToPane,
     selectTabInPane,
     handleResizePaneSplit,

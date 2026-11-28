@@ -2,6 +2,7 @@ import { en, type TranslationResources } from "./en";
 import { pluginSettings } from "./plugin-settings";
 
 export const es: TranslationResources = {
+  conversationQuota: en.conversationQuota,
   schedules: en.schedules,
   scheduleCadence: en.scheduleCadence,
   sidebarCopy: en.sidebarCopy,
@@ -319,7 +320,7 @@ export const es: TranslationResources = {
       off: "Apagado",
     },
     mode: {
-      codexLabels: en.agentControls.mode.codexLabels,
+      labels: en.agentControls.mode.labels,
       title: "Modo",
       searchPlaceholder: "Modos de búsqueda...",
       selectWithValue: "Seleccione el modo de agente ({{value}})",
@@ -495,6 +496,15 @@ export const es: TranslationResources = {
         started: "Iniciada",
         completed: "Completada",
       },
+    },
+    quoteSelection: "Citar",
+    forward: {
+      notePlaceholder: "Añadir una nota (opcional)",
+      noteHeading: "Nota adicional",
+      tooLong: "El mensaje y la nota no pueden superar los 40.000 caracteres en total.",
+      title: "Reenviar a un compañero",
+      sent: "Reenviado a @{{alias}}",
+      invalid: "Elige un mensaje de texto de entre 1 y 40.000 caracteres.",
     },
     turnFooter: {
       workedFor: "Trabajó durante {{duration}}",
@@ -1783,6 +1793,10 @@ export const es: TranslationResources = {
     },
   },
   modelSelector: {
+    favorites: "Modelos favoritos",
+    favoriteModel: "Añadir {{model}} a favoritos",
+    unfavoriteModel: "Quitar {{model}} de favoritos",
+    favoritesFull: "Quita uno para añadir otro",
     detailsFor: en.modelSelector.detailsFor,
     title: "Seleccionar proveedor",
     selectModel: "Seleccionar modelo",
@@ -2266,7 +2280,7 @@ export const es: TranslationResources = {
     metadataGeneration: {
       title: "Generación de metadatos",
       description:
-        "Elige el modelo que Paseo usa para títulos de espacios de trabajo, nombres de ramas, mensajes de commit y borradores de pull requests",
+        "Elige el modelo y las instrucciones que Paseo usa para títulos de espacios de trabajo, nombres de ramas, mensajes de commit y borradores de pull requests",
       selection: "Selección de modelo",
       automatic: "Automática",
       preferred: "Manual",
@@ -2274,6 +2288,10 @@ export const es: TranslationResources = {
       preferredHint: "Elige el modelo que usa Paseo",
       model: "Modelo",
       fallbackHint: "Si no está disponible, Paseo usa otro modelo disponible",
+      instructions: "Instrucciones",
+      instructionsHint: "Se aplican a todos los metadatos generados en este host",
+      instructionsPlaceholder:
+        "Ejemplo: Escribe en español. Mantén un estilo coherente entre títulos y commits. No uses rayas largas.",
       docs: "Documentación",
       saveError: "No se pudo actualizar la generación de metadatos",
     },

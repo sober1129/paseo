@@ -39,8 +39,8 @@ export interface WorkspaceScope {
 
 export type LocalWorkspaceTabTarget =
   | { kind: "new_tab" }
-  | { kind: "draft"; draftId: string; setup?: WorkspaceDraftTabSetup }
-  | { kind: "agent"; agentId: string }
+  | { kind: "draft"; draftId: string; independent?: true; setup?: WorkspaceDraftTabSetup }
+  | { kind: "agent"; agentId: string; independent?: true }
   | { kind: "provider_subagent"; parentAgentId: string; subagentId: string }
   | { kind: "terminal"; terminalId: string }
   | { kind: "browser"; browserId: string }
@@ -52,6 +52,12 @@ export type LocalWorkspaceTabTarget =
   | PluginWorkspaceTabTarget
   | { kind: "setup"; workspaceId: string }
   | { kind: "commit_diff"; sha: string };
+
+/** Agent tabs opened alongside a conversation do not occupy a team member slot. */
+export function isIndependentAgentTab(target: WorkspaceTabTarget): boolean {
+  const local = target.kind === "scoped" ? target.target : target;
+  return (local.kind === "agent" || local.kind === "draft") && local.independent === true;
+}
 
 export interface ScopedWorkspaceTabTarget extends WorkspaceScope {
   kind: "scoped";

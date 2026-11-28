@@ -1,6 +1,8 @@
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
+import type { Terminal } from "@xterm/xterm";
 import { test, expect } from "../support/fixtures";
+import { clickNewTerminal, gotoWorkspace } from "../support/helpers/launcher";
 import { TerminalE2EHarness } from "../support/helpers/terminal-dsl";
 import { getTerminalBufferText, waitForTerminalContent } from "../support/helpers/terminal-perf";
 
@@ -39,12 +41,27 @@ test.describe("Terminal protocol queries", () => {
   });
 
   test("does not send browser OSC 11 color-query replies back to the PTY", async ({ page }) => {
-    const terminalInstance = await harness.createTerminal({ name: "osc11-query" });
+    await page.emulateMedia({ colorScheme: "light" });
+    await gotoWorkspace(page, harness.workspaceId);
+    await clickNewTerminal(page);
+    const tab = page
+      .locator('[data-testid^="workspace-tab-terminal_"]')
+      .filter({ visible: true })
+      .first();
+    await expect(tab).toBeVisible();
+    const terminalId = (await tab.getAttribute("data-testid"))!.slice(
+      "workspace-tab-terminal_".length,
+    );
     try {
-      await harness.openTerminal(page, { terminalId: terminalInstance.id });
       await harness.setupPrompt(page);
-
       const terminal = harness.terminalSurface(page);
+      await expect(terminal).toHaveCSS("background-color", "rgb(24, 24, 27)");
+      const foreground = await page.evaluate(
+        () =>
+          (window as Window & { __paseoTerminal?: Terminal }).__paseoTerminal?.options.theme
+            ?.foreground,
+      );
+      expect(foreground).toBe("#fafafa");
       await terminal.pressSequentially("node osc11-capture.cjs\n", { delay: 0 });
 
       await waitForTerminalContent(page, (text) => text.includes("PASEO_OSC11_CAPTURE:"), 10_000);
@@ -55,7 +72,7 @@ test.describe("Terminal protocol queries", () => {
       expect(text).toContain("rgb:0b0b/0b0b/0b0b");
       expect(text).not.toContain("rgb:ffff/ffff/ffff");
     } finally {
-      await harness.killTerminal(terminalInstance.id);
+      await harness.killTerminal(terminalId);
     }
   });
 });

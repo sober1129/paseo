@@ -636,6 +636,7 @@ export class PluginService {
                 return this.runtime.getProviderStatus(pluginId, provider.id, request);
               }
             : undefined,
+          catalogRefresh: provider.catalogRefresh,
           getCatalogCacheKey: provider.hasCatalogCacheKey
             ? (options) => {
                 if (!this.runtime.getProviderCatalogCacheKey)

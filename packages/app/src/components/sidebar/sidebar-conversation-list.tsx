@@ -17,7 +17,9 @@ import { Pencil, X } from "lucide-react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
 import { useWorkspaceLayoutStore, collectAllTabs } from "@/stores/workspace-layout-store";
-import { conversationTarget } from "@/stores/conversation-layout";
+import { sidebarConversationAgent } from "@/home-overview/sidebar-selection";
+import type { WorkspaceLayout } from "@/stores/workspace-layout-actions";
+import { agentTabTarget } from "@/stores/conversation-layout";
 import { density } from "@/styles/density";
 import { isNative, isWeb } from "@/constants/platform";
 import { useIsCompactFormFactor } from "@/constants/layout";
@@ -33,12 +35,14 @@ export function selectSidebarConversations(
     | undefined,
   activeId: string | undefined,
   untitled: (number: number) => string,
+  activeLayout?: WorkspaceLayout,
 ) {
   const agents = sessions[serverId]?.agents;
   const represented = new Set<string>();
   for (const entry of Object.values(entries ?? {})) {
-    for (const tab of collectAllTabs(entry.layout.root)) {
-      const target = conversationTarget(tab.target);
+    const layout = (entry.id === activeId && activeLayout) || entry.layout;
+    for (const tab of collectAllTabs(layout.root)) {
+      const target = agentTabTarget(tab.target);
       if (target?.kind !== "agent") continue;
       const host = tab.target.kind === "scoped" ? tab.target.serverId : serverId;
       represented.add(JSON.stringify([host, target.agentId]));
@@ -48,23 +52,20 @@ export function selectSidebarConversations(
     Object.values(entries ?? {})
       .filter((entry) => !entry.endedAt)
       .map((entry, index) => {
-        const root = collectAllTabs(entry.layout.root).find((tab) => tab.tabId === entry.rootTabId);
-        const target = root && conversationTarget(root.target);
-        const rootServerId = root?.target.kind === "scoped" ? root.target.serverId : serverId;
-        const agent =
-          target?.kind === "agent" ? sessions[rootServerId]?.agents.get(target.agentId) : undefined;
+        const target = sidebarConversationAgent(
+          entry,
+          serverId,
+          entry.id === activeId ? activeLayout : undefined,
+        );
+        const rootServerId = target?.serverId ?? serverId;
+        const agent = target ? sessions[rootServerId]?.agents.get(target.agentId) : undefined;
         // Archived local agents can outlive their roster in a saved conversation layout.
-        if (
-          target?.kind === "agent" &&
-          rootServerId === serverId &&
-          agents &&
-          (!agent || agent.archivedAt)
-        )
+        if (target && rootServerId === serverId && agents && (!agent || agent.archivedAt))
           return null;
         const title = agent?.title;
         return {
           id: entry.id,
-          agentId: target?.kind === "agent" ? target.agentId : undefined,
+          agentId: target?.agentId,
           serverId: rootServerId,
           title: title || untitled(index + 1),
           ended: Boolean(entry.endedAt),
@@ -91,6 +92,7 @@ export function useSidebarConversations(
   const key = `${serverId}:${workspaceId}`;
   const entries = useWorkspaceLayoutStore((state) => state.conversationsByWorkspace[key]);
   const activeId = useWorkspaceLayoutStore((state) => state.activeConversationByWorkspace[key]);
+  const activeLayout = useWorkspaceLayoutStore((state) => state.layoutByWorkspace[key]);
   const { t } = useTranslation();
   const rows = useStoreWithEqualityFn(
     useSessionStore,
@@ -103,6 +105,7 @@ export function useSidebarConversations(
         entries,
         activeId,
         (number) => t("conversation.untitled", { number }),
+        activeLayout,
       );
     },
     equal,

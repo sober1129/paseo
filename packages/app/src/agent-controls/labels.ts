@@ -28,8 +28,16 @@ function formatControlLabel(option: ControlLabelInput, splitHyphen: boolean): st
   return sentenceCase(splitCompactLabel(rawLabel, splitHyphen));
 }
 
-export function formatAgentModeLabel(mode: ControlLabelInput): string {
-  return formatControlLabel(mode, mode.label == null);
+export function formatAgentModeLabel(
+  mode: ControlLabelInput,
+  provider?: string,
+  t = i18n.t,
+): string {
+  const label = formatControlLabel(mode, mode.label == null);
+  if (provider === "codex" || (mode.id === "full-access" && label === "Full access")) {
+    return t(`agentControls.mode.labels.${mode.id}`, { defaultValue: label });
+  }
+  return label;
 }
 
 export function formatThinkingOptionLabel(option: ControlLabelInput): string {

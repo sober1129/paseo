@@ -1221,10 +1221,15 @@ test.describe("Agent message submission", () => {
 
       expect(gate.getClientRequestCount("send_agent_message_request")).toBe(sendsBefore + 1);
       expect(gate.getClientRequestCount("cancel_agent_request")).toBe(cancelsBefore);
-      expect(gate.getClientRequests("send_agent_message_request").at(-1)).toMatchObject({
-        text: prompt,
-        activeTurnBehavior: "steer",
-      });
+      const request = gate.getClientRequests("send_agent_message_request").at(-1);
+      expect(request?.activeTurnBehavior).toBe("steer");
+      expect(String(request?.text).split("\n\n")[0]).toBe(prompt);
+
+      await sendDraftToQueue(page);
+      await expect(page.getByRole("button", { name: "Send queued message now" })).toBeVisible();
+      await expect(
+        page.getByRole("alert").filter({ hasText: "Requested mock steer transport failure" }),
+      ).toHaveCount(0);
     } finally {
       gate.restore();
       await agent.cleanup();

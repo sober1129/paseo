@@ -3,7 +3,7 @@ import {
   applyProfileFromPicker,
   closeModelPicker,
   expectComposerDoesNotName,
-  expectAgentProfilesEmptyPrompt,
+  expectEmptyProfileActionsHidden,
   expectProfileEditTooltip,
   expectComposerMode,
   expectComposerModel,
@@ -12,7 +12,6 @@ import {
   expectProfileEditIsPencilOnly,
   expectProfileVisibleForProvider,
   openModelPicker,
-  openAgentProfilesFromEmptyPrompt,
   seedAgentProfiles,
   selectModelRow,
 } from "../support/helpers/agent-profiles";
@@ -33,7 +32,7 @@ const PROFILE = {
 const PROFILE_SUMMARY = "Mock Load Test · One minute stream · Approval test";
 
 test.describe("Agent profiles in the model picker", () => {
-  test("an empty host still exposes agent profile settings from the picker", async ({ page }) => {
+  test("an empty host shows its models without a create-profile prompt", async ({ page }) => {
     const seed = await seedAgentProfiles([]);
     const workspace = await seedMockAgentWorkspace({
       repoPrefix: "agent-profiles-empty-",
@@ -44,8 +43,8 @@ test.describe("Agent profiles in the model picker", () => {
       await openAgentRoute(page, workspace);
       await expectComposerVisible(page);
       await openModelPicker(page);
-      await expectAgentProfilesEmptyPrompt(page);
-      await openAgentProfilesFromEmptyPrompt(page);
+      await expectEmptyProfileActionsHidden(page);
+      await expect(page.getByTestId("model-row-mock-ten-second-stream")).toBeVisible();
     } finally {
       await workspace.cleanup();
       await seed.restore();
@@ -118,7 +117,9 @@ test.describe("Agent profiles in the model picker", () => {
     }
   });
 
-  test("an unprofiled model can be selected directly without a create shortcut", async ({ page }) => {
+  test("an unprofiled model can be selected directly without a create shortcut", async ({
+    page,
+  }) => {
     const seed = await seedAgentProfiles([]);
     const workspace = await seedMockAgentWorkspace({
       repoPrefix: "agent-profiles-row-action-",

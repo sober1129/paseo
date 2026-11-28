@@ -50,9 +50,13 @@ export interface ConversationState {
     },
   ): string | null;
 }
-export function conversationTarget(target: WorkspaceTabTarget) {
+export function agentTabTarget(target: WorkspaceTabTarget) {
   const local = target.kind === "scoped" ? target.target : target;
   return local.kind === "agent" || local.kind === "draft" ? local : null;
+}
+export function conversationTarget(target: WorkspaceTabTarget) {
+  const agent = agentTabTarget(target);
+  return agent?.independent ? null : agent;
 }
 export function selectMemberDraftTemplate<
   T extends {
@@ -216,6 +220,22 @@ export function activeConversation(
   key: string,
 ) {
   return state.conversationsByWorkspace[key]?.[state.activeConversationByWorkspace[key] ?? ""];
+}
+/** Confirm the owning conversation is writable before mounting a self-starting member draft. */
+export async function splitConversationMember(
+  get: () => WorkspaceLayoutStore,
+  key: string,
+  conversationId: string,
+  placement: NonNullable<Parameters<ConversationState["addConversationMember"]>[2]>,
+  readTeam: (id: string) => Promise<Pick<WorkspaceTeam, "sessionId" | "status">>,
+) {
+  if (activeConversation(get(), key)?.endedAt) return "read-only";
+  const team = await readTeam(conversationId);
+  const state = get();
+  const current = activeConversation(state, key);
+  if (current?.id !== conversationId || team.sessionId !== conversationId) return;
+  if (current.endedAt || team.status !== "active") return "read-only";
+  state.addConversationMember(key, undefined, placement);
 }
 function savedConversations(state: WorkspaceLayoutStore, key: string) {
   const entries = { ...state.conversationsByWorkspace[key] };
@@ -477,7 +497,7 @@ export function routeConversationTab(
       layout &&
       collectAllTabs(layout.root).find(
         (t) =>
-          conversationTarget(t.target) &&
+          agentTabTarget(t.target) &&
           buildDeterministicWorkspaceTabId(canonical(t.target)) === identity,
       );
     if (tab) return { tab, conversationId: conversation.id, create: false };

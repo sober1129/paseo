@@ -238,7 +238,8 @@ snapshot so a mixed edit can apply its live subset and still name the paths that
     // `extends` (one of the built-ins or `"acp"`) and `label`. See `provider-launch-config.ts`.
     providers: Record<providerId, ProviderOverride>,
     metadataGeneration: {
-      providers: [{ provider, model?, thinkingOptionId? }]
+      providers: [{ provider, model?, thinkingOptionId? }],
+      instructions?: string
     }
   },
   pluginsEnabled: boolean,
@@ -317,7 +318,7 @@ Paseo tools; otherwise the provider policy applies. Provider and global policy a
 session is created, resumed, imported, or reloaded, so configuration changes affect the next
 session rather than an already-running one.
 
-`agents.metadataGeneration.providers` controls the preferred structured-generation fallback order for daemon-side metadata tasks such as commit messages, PR text, branch names, and generated agent titles. Entries are tried first in the configured order, then Paseo falls through to dynamically discovered defaults and finally the current selection when available.
+`agents.metadataGeneration.providers` controls the preferred structured-generation fallback order for daemon-side metadata tasks such as commit messages, PR text, branch names, and generated agent titles. Entries are tried first in the configured order, then Paseo falls through to dynamically discovered defaults and finally the current selection when available. Set `agents.metadataGeneration.instructions` to add host-wide guidance to these prompts.
 
 Conversation titles are generated after a completed turn when the stored title is empty or still matches the first-message provisional title. This also covers empty conversations and new conversations in existing workspaces. Each attempt reads the current metadata-generation settings; failures can retry on the next completed turn. A conditional storage update preserves a title manually changed while generation was in progress.
 

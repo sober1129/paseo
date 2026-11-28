@@ -58,6 +58,7 @@ export interface SheetHeaderBack {
 
 export interface SheetHeader {
   title: string;
+  titleContent?: ReactNode;
   subtitle?: ReactNode;
   back?: SheetHeaderBack;
   leading?: ReactNode;
@@ -367,9 +368,11 @@ export function SheetHeaderView({
         ) : null}
         {header.leading ? <View style={styles.headerLeadingSlot}>{header.leading}</View> : null}
         <View style={styles.headerTitleGroup}>
-          <Text style={titleStyle} numberOfLines={1}>
-            {header.title}
-          </Text>
+          {header.titleContent ?? (
+            <Text style={titleStyle} numberOfLines={1}>
+              {header.title}
+            </Text>
+          )}
           {header.subtitle}
         </View>
         {header.actions ? <View style={styles.headerActions}>{header.actions}</View> : null}
@@ -408,7 +411,9 @@ export function InlineHeaderView({ header }: { header: SheetHeader }) {
   const { t } = useTranslation();
   const back = header.back;
   const handleBackPress = back?.onPress;
-  const hasInlineRow = Boolean(handleBackPress || header.leading || header.actions);
+  const hasInlineRow = Boolean(
+    handleBackPress || header.leading || header.titleContent || header.actions,
+  );
   if (!hasInlineRow && !header.search) return null;
   return (
     <View>
@@ -434,9 +439,13 @@ export function InlineHeaderView({ header }: { header: SheetHeader }) {
             </Pressable>
           ) : null}
           {header.leading ? <View style={styles.headerLeadingSlot}>{header.leading}</View> : null}
-          <Text style={styles.inlineTitle} numberOfLines={1}>
-            {header.title}
-          </Text>
+          {header.titleContent ? (
+            <View style={styles.headerTitleGroup}>{header.titleContent}</View>
+          ) : (
+            <Text style={styles.inlineTitle} numberOfLines={1}>
+              {header.title}
+            </Text>
+          )}
           {header.actions ? <View style={styles.headerActions}>{header.actions}</View> : null}
         </View>
       ) : null}

@@ -18,6 +18,8 @@ export type AgentProviderModeDefinition = Omit<AgentMode, "icon" | "colorTier"> 
     isUnattended?: boolean;
   };
 
+export type ProviderCatalogRefreshMode = "background" | "on_demand";
+
 // TODO: `modes` should not be static. Providers (especially ACP) report their
 // own modes at runtime via session/new. We should fetch modes from the provider
 // as source of truth and enrich with UI metadata (icons, colorTier) on top.
@@ -26,6 +28,7 @@ export interface AgentProviderDefinition {
   label: string;
   description: string;
   enabledByDefault?: boolean;
+  catalogRefresh?: ProviderCatalogRefreshMode;
   defaultModeId: string | null;
   modes: AgentProviderModeDefinition[];
   voice?: {

@@ -417,14 +417,16 @@ export function WorkspaceDraftAgentTab({
       if (!conversation || conversation.endedAt) continue;
       const entry = collectAllTabs(layout.root).find((tab) => {
         const target = tab.target.kind === "scoped" ? tab.target.target : tab.target;
-        return target.kind === "draft" && target.draftId === draftId;
+        return target.kind === "draft" && !target.independent && target.draftId === draftId;
       });
       if (entry) return entry.tabId === conversation.rootTabId ? "captain" : "member";
     }
     return null;
   });
   const teamDraft = Boolean(teamDraftRole);
-  const allowsEmptyAutoSubmit = pendingAutoSubmit?.allowEmptyText === true || teamDraft;
+  // Only additional team members need an empty agent before receiving an assignment.
+  const autoCreateMember = teamDraftRole === "member";
+  const allowsEmptyAutoSubmit = pendingAutoSubmit?.allowEmptyText === true || autoCreateMember;
   const isCompactFormFactor = useIsCompactFormFactor();
   const editingSession = useComposerEditingSession("chat");
   const isComposerFullscreen = useComposerFullscreen(editingSession);
@@ -564,7 +566,7 @@ export function WorkspaceDraftAgentTab({
   }, [serverId, draftId, draftProvider, composerState.effectiveModelId]);
   useEffect(() => {
     if (
-      !teamDraft ||
+      !autoCreateMember ||
       !canAutoCreateTeamDraft({
         hydrated: draftInput.isHydrated,
         loading: composerState.isModelLoading,
@@ -592,7 +594,7 @@ export function WorkspaceDraftAgentTab({
       () => {},
     );
   }, [
-    teamDraft,
+    autoCreateMember,
     draftInput.isHydrated,
     draftProvider,
     pendingAutoSubmit,
@@ -769,7 +771,8 @@ export function WorkspaceDraftAgentTab({
             clearDraft={draftInput.clear}
             editingSession={editingSession}
             autoFocus={
-              !teamDraft && shouldAutoFocusWorkspaceDraftComposer({ isPaneFocused, isSubmitting })
+              !autoCreateMember &&
+              shouldAutoFocusWorkspaceDraftComposer({ isPaneFocused, isSubmitting })
             }
             autoFocusKey={String(draftInput.attachmentFocusRequestId)}
             onFocusInput={handleFocusInputCallback}

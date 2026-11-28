@@ -361,6 +361,8 @@ function pickerViewport(page: Page): Locator {
 export async function openModelPicker(page: Page): Promise<void> {
   await page.getByTestId("combined-model-selector").filter({ visible: true }).first().click();
   await expect(pickerViewport(page)).toBeVisible({ timeout: 30_000 });
+  const models = pickerViewport(page).getByTestId("composer-open-model-list");
+  if (await models.isVisible()) await models.click();
 }
 
 export async function closeModelPicker(page: Page): Promise<void> {
@@ -416,15 +418,15 @@ export async function expectProfileEditIsPencilOnly(page: Page): Promise<void> {
   await expect(viewport.getByText("Edit", { exact: true })).toHaveCount(0);
 }
 
-export async function expectAgentProfilesEmptyPrompt(page: Page): Promise<void> {
+export async function expectEmptyProfileActionsHidden(page: Page): Promise<void> {
   const viewport = pickerViewport(page);
   await expect(viewport.getByText("Profiles", { exact: true })).toHaveCount(0);
   await expect(
     viewport.getByRole("button", { name: "Edit agent profiles", exact: true }),
   ).toHaveCount(0);
-  await expect(viewport.getByRole("button", { name: "Create profile", exact: true })).toBeVisible({
-    timeout: 30_000,
-  });
+  await expect(viewport.getByRole("button", { name: "Create profile", exact: true })).toHaveCount(
+    0,
+  );
 }
 
 export async function expectProfileEditTooltip(page: Page): Promise<void> {
@@ -434,11 +436,6 @@ export async function expectProfileEditTooltip(page: Page): Promise<void> {
   });
   await edit.hover();
   await expect(page.getByText("Edit agent profiles", { exact: true })).toBeVisible();
-}
-
-export async function openAgentProfilesFromEmptyPrompt(page: Page): Promise<void> {
-  await pickerViewport(page).getByRole("button", { name: "Create profile", exact: true }).click();
-  await expect(page.getByTestId("agent-profiles-card")).toBeVisible({ timeout: 30_000 });
 }
 
 async function boxTop(locator: Locator): Promise<number> {

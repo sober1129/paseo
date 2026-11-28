@@ -339,7 +339,7 @@ export function CombinedModelSelector({
         desktopFixedHeight={showReasoning ? undefined : browser.desktopFixedHeight}
         desktopChildrenScrollEnabled={false}
         header={showReasoning ? undefined : header}
-        mobileChildrenScrollEnabled={!browser.isProviderView || !isNative}
+        mobileChildrenScrollEnabled={showReasoning}
         mobileChildrenContentContainerStyle={styles.mobileBrowserContent}
       >
         {showReasoning && reasoning ? (

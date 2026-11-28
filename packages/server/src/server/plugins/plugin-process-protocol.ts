@@ -7,6 +7,7 @@ import type {
   ProviderStatusRequest,
 } from "@getpaseo/plugin/server/provider";
 import {
+  ProviderClientInfoSchema,
   ProviderEventSchema,
   ProviderInputSchema,
   ProviderLaunchSchema,
@@ -14,6 +15,7 @@ import {
 import { z } from "zod";
 
 export interface PluginProviderMetadata {
+  catalogRefresh?: "background" | "on_demand";
   hasCatalogCacheKey?: boolean;
   hasStatus?: boolean;
   command?: readonly [string, ...string[]];
@@ -112,6 +114,7 @@ const providerMetadataSchema = z
     label: z.string().min(1),
     description: z.string().optional(),
     iconPath: z.string().optional(),
+    catalogRefresh: z.enum(["background", "on_demand"]).optional(),
     hasCatalogCacheKey: z.boolean().optional(),
     hasStatus: z.boolean().optional(),
     command: z.tuple([z.string().min(1)], z.string()).optional(),
@@ -127,6 +130,7 @@ const usageSourceMetadataSchema = z
 const providerConnectRequestSchema = z
   .object({
     launch: ProviderLaunchSchema.optional(),
+    clientInfo: ProviderClientInfoSchema.optional(),
     versions: z.array(z.number().int().positive()),
     capabilities: z.array(z.string()),
   })

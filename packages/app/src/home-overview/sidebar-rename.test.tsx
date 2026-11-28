@@ -1,3 +1,4 @@
+import { AppState } from "react-native";
 import { JSDOM } from "jsdom";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -39,6 +40,7 @@ vi.mock("react-i18next", () => ({
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   vi.clearAllMocks();
 });
 
@@ -50,6 +52,7 @@ it("opens rename on double click in both recent and favorites and saves to the c
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const container = document.createElement("div");
   document.body.appendChild(container);
+  vi.spyOn(AppState, "addEventListener").mockReturnValue({ remove: vi.fn() });
   const root = createRoot(container);
   const open = vi.fn();
   const session = {

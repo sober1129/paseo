@@ -1,3 +1,4 @@
+import { stat } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { resolve as resolvePath } from "node:path";
 import type { Logger } from "pino";
@@ -9,6 +10,7 @@ import {
   ProviderEventSchema,
   ProviderInputSchema,
   ProviderStatusSchema,
+  type ProviderClientInfo,
   type ProviderStatus,
   type ProviderLaunch,
   requireProviderCapabilities,
@@ -65,6 +67,20 @@ import {
 import type { RegisteredProviderDefinition } from "./provider-registry.js";
 import { runProviderTurn } from "./providers/provider-runner.js";
 import { StaleProviderSessionError } from "./stale-provider-session-error.js";
+import { resolveDaemonVersion } from "../daemon-version.js";
+
+let cachedPluginClientInfo: ProviderClientInfo | null = null;
+
+function resolvePluginClientInfo(): ProviderClientInfo {
+  if (!cachedPluginClientInfo) {
+    cachedPluginClientInfo = {
+      name: "paseo",
+      title: "Paseo",
+      version: resolveDaemonVersion(import.meta.url),
+    };
+  }
+  return cachedPluginClientInfo;
+}
 
 interface Deferred<Value> {
   promise: Promise<Value>;
@@ -157,7 +173,11 @@ class ProviderRuntime {
     if (launch.source !== "override") launch.args.unshift(...command.slice(1));
     const env = createProviderEnv({ runtimeSettings: this.runtimeSettings });
     launch.env = env;
-    const availability = await checkProviderLaunchAvailable(launch);
+    const availability = await checkProviderLaunchAvailable(
+      launch,
+      undefined,
+      this.registration.catalogRefresh === "on_demand" ? { probe: false } : undefined,
+    );
     if (!availability.resolvedPath) throw new Error(`${launch.command} not found on PATH`);
     return { command: resolvePath(availability.resolvedPath), args: launch.args, env };
   }
@@ -180,7 +200,12 @@ class ProviderRuntime {
   async catalogCacheKey(options: FetchCatalogOptions): Promise<string | undefined> {
     const callback = this.registration.getCatalogCacheKey;
     if (!callback) return undefined;
-    return callback({ ...options, launch: await this.resolveLaunch() });
+    const launch = await this.resolveLaunch();
+    const key = await callback({ ...options, launch });
+    if (key === undefined || !launch || this.registration.catalogRefresh !== "on_demand")
+      return key;
+    const binary = await stat(launch.command);
+    return JSON.stringify([key, binary.mtimeMs, binary.size]);
   }
 
   get negotiatedCapabilities(): readonly string[] {
@@ -372,6 +397,7 @@ class ProviderRuntime {
 
   private async establishConnection(generation: number): Promise<ProviderConnection> {
     const rawConnection = await this.registration.connect({
+      clientInfo: resolvePluginClientInfo(),
       launch: await this.resolveLaunch(),
       versions: [PROVIDER_PROTOCOL_VERSION],
       capabilities: PROVIDER_CAPABILITIES,
@@ -885,6 +911,7 @@ function createPluginProviderDefinition(
     label: registration.label,
     description: registration.description ?? `Plugin provider ${registration.label}`,
     iconSvg: registration.icon,
+    catalogRefresh: registration.catalogRefresh,
     defaultModeId: null,
     modes: [],
     supportsExactMcpPreapproval: true,
@@ -1128,13 +1155,14 @@ class PluginAgentSession implements AgentSession {
   }
 
   get features(): AgentFeature[] {
-    return this.bridge.config.settings.map((setting) =>
+    return (this.bridge.config.settings ?? []).map((setting) =>
       setting.type === "toggle"
-        ? { ...setting }
-        : {
-            ...setting,
-            options: setting.options.map((option) => ({ ...option, id: option.value })),
-          },
+        ? Object.assign({}, setting)
+        : Object.assign({}, setting, {
+            options: setting.options.map((option) =>
+              Object.assign({}, option, { id: option.value }),
+            ),
+          }),
     );
   }
 
@@ -1601,14 +1629,21 @@ function mapModel(
   catalogThinkingOptions: Extract<ProviderEvent, { type: "catalog" }>["catalog"]["thinkingOptions"],
   catalogDefaultThinkingOption: string | undefined,
 ): AgentModelDefinition {
-  const thinkingOptions = model.thinkingOptions ?? catalogThinkingOptions;
+  // A default belongs to the options it was chosen from, so a model with its own options never
+  // takes the catalog's default.
+  const thinking = model.thinkingOptions
+    ? { options: model.thinkingOptions, defaultId: model.defaultThinkingOptionId }
+    : {
+        options: catalogThinkingOptions,
+        defaultId: model.defaultThinkingOptionId ?? catalogDefaultThinkingOption,
+      };
   return {
     ...model,
     provider,
     isDefault: model.isDefault ?? model.id === defaultModel,
     metadata: model.metadata ? { ...model.metadata } : undefined,
-    thinkingOptions: thinkingOptions?.map((option) => Object.assign({}, option)),
-    defaultThinkingOptionId: model.defaultThinkingOptionId ?? catalogDefaultThinkingOption,
+    thinkingOptions: thinking.options?.map((option) => Object.assign({}, option)),
+    defaultThinkingOptionId: thinking.defaultId,
   };
 }
 

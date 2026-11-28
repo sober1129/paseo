@@ -458,9 +458,10 @@ describe("server data push router", () => {
     unmount();
   });
 
-  it("does not retry failed subscriptions on unrelated cache events", async () => {
+  it("reports a failed diff subscription and retries only after its query is invalidated", async () => {
     const queryClient = new QueryClient();
-    const fake = createFakeClient({ rejectCheckoutDiffSubscribe: true });
+    const config = { rejectCheckoutDiffSubscribe: true };
+    const fake = createFakeClient(config);
     const serverId = "server-1";
     const cwd = "/repo";
     const queryKey = checkoutDiffQueryKey(serverId, cwd, "base", "main", true);
@@ -487,9 +488,19 @@ describe("server data push router", () => {
     await Promise.resolve();
     await Promise.resolve();
 
+    expect(queryClient.getQueryData(queryKey)).toMatchObject({
+      error: { code: "UNKNOWN", message: "subscribe failed" },
+    });
     queryClient.setQueryData(["unrelated"], "value");
-
     expect(fake.subscribeCheckoutDiffCalls).toHaveLength(1);
+
+    config.rejectCheckoutDiffSubscribe = false;
+    await queryClient.invalidateQueries({ queryKey, exact: true });
+    expect(fake.subscribeCheckoutDiffCalls).toHaveLength(2);
+    expect(queryClient.getQueryData(queryKey)).toMatchObject({ files: [], error: null });
+
+    await queryClient.invalidateQueries({ queryKey, exact: true });
+    expect(fake.subscribeCheckoutDiffCalls).toHaveLength(2);
 
     unsubscribeObserver();
     unmount();

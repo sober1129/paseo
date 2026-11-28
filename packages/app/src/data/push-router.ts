@@ -48,6 +48,7 @@ interface CheckoutDiffRoute {
 }
 
 interface CheckoutDiffRegistration extends CheckoutDiffRoute {
+  failed: boolean;
   subscription: OwnedSubscription<CheckoutDiffResponsePayload>;
 }
 
@@ -269,6 +270,22 @@ export function mountServerDataPushRouter(input: PushRouterInput): () => void {
   }
 
   const unsubscribeQueryCache = input.queryClient.getQueryCache().subscribe((event) => {
+    if (event.type === "updated" && event.action.type === "invalidate") {
+      const { queryKey } = event.query;
+      if (!isQueryForServer(queryKey, "checkoutDiff", input.serverId)) return;
+      const route = getServerDataRoute(event.query);
+      const subscriptionId =
+        route?.domain === "checkoutDiff"
+          ? route.subscriptionId
+          : `checkoutDiff:${JSON.stringify(queryKey)}`;
+      const registration = activeCheckoutDiffSubscriptions.get(subscriptionId);
+      if (registration?.failed) {
+        activeCheckoutDiffSubscriptions.delete(registration.subscriptionId);
+        void registration.subscription.release().catch(console.error);
+        reconcileSubscriptions();
+      }
+      return;
+    }
     if (
       !shouldReconcileSubscriptionsForCacheEvent(event, input.serverId, {
         checkoutDiff: activeCheckoutDiffSubscriptions,
@@ -338,7 +355,7 @@ function reconcileCheckoutDiffSubscriptions(input: {
   for (const [key, desired] of input.desired) {
     if (input.active.has(key)) continue;
     const subscription = input.client.observeCheckoutDiff(desired.cwd, desired.compare);
-    const registration = { ...desired, subscription };
+    const registration = { ...desired, subscription, failed: false };
     input.active.set(key, registration);
     const apply = (
       payload: Omit<CheckoutDiffResponsePayload, "requestId"> & { requestId?: string },
@@ -363,7 +380,17 @@ function reconcileCheckoutDiffSubscriptions(input: {
         if (message.type === "checkout_diff_update") apply(message.payload);
       },
       error: (error) => {
-        if (input.active.get(key) === registration) input.active.delete(key);
+        if (input.active.get(key) !== registration) return;
+        registration.failed = true;
+        apply({
+          subscriptionId: key,
+          cwd: desired.cwd,
+          files: [],
+          error: {
+            code: "UNKNOWN",
+            message: error instanceof Error ? error.message : String(error),
+          },
+        });
         console.error("[server-data] observeCheckoutDiff failed", {
           serverId: input.serverId,
           cwd: desired.cwd,

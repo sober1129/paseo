@@ -11,6 +11,7 @@ import type { PluginHandlerContext, PluginServerContribution } from "@getpaseo/p
 import { fileURLToPath } from "node:url";
 import type { ZodType } from "zod";
 import {
+  ProviderCatalogRefreshModeSchema,
   ProviderEventSchema,
   type ProviderConnection,
   type ProviderRegistration,
@@ -119,6 +120,12 @@ export function createPluginWorker(options: {
       throw new Error(`Plugin provider ${id} must implement connect()`);
     }
     if (
+      provider.catalogRefresh !== undefined &&
+      !ProviderCatalogRefreshModeSchema.safeParse(provider.catalogRefresh).success
+    ) {
+      throw new Error(`Invalid catalogRefresh mode for plugin provider ${id}`);
+    }
+    if (
       provider.getCatalogCacheKey !== undefined &&
       typeof provider.getCatalogCacheKey !== "function"
     ) {
@@ -158,6 +165,7 @@ export function createPluginWorker(options: {
       label: provider.label,
       description: provider.description,
       iconPath: provider.icon,
+      catalogRefresh: provider.catalogRefresh,
       hasCatalogCacheKey: provider.getCatalogCacheKey !== undefined,
       hasStatus: provider.status !== undefined,
       command: provider.command,

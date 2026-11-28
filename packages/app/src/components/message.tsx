@@ -1,3 +1,4 @@
+import { TeamMessageForwardButton } from "./team-message-forward";
 import { TeamReportMessage, useTeamMessageDisplay } from "@/components/team-report-message";
 import { conversationBodyStyle } from "@/styles/conversation-typography";
 import { TeamGroupCard, useTeamMessageGroup } from "@/screens/workspace/team-group-card";
@@ -586,6 +587,9 @@ export const UserMessage = memo(function UserMessage({
               containerStyle={userMessageStylesheet.copyButton}
               accessibilityLabel={t("message.actions.copyMessage")}
             />
+            {!isPending && !hasImages && !hasAttachments && (
+              <TeamMessageForwardButton getContent={getMessageContent} />
+            )}
           </View>
         ) : null}
       </View>
@@ -699,6 +703,7 @@ export const AssistantTurnFooter = memo(function AssistantTurnFooter({
         getContent={getContent}
         containerStyle={assistantTurnFooterStylesheet.copyButton}
       />
+      <TeamMessageForwardButton getContent={getContent} />
       {canFork ? <AssistantForkMenu onFork={handleFork} /> : null}
       {primaryLabel ? (
         <Pressable

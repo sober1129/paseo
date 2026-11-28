@@ -38,14 +38,21 @@ export function normalizeWorkspaceTabTarget(
       return null;
     }
     const setup = normalizeWorkspaceDraftTabSetup(value.setup);
-    return setup ? { kind: "draft", draftId, setup } : { kind: "draft", draftId };
+    return {
+      kind: "draft",
+      draftId,
+      ...(setup && { setup }),
+      ...(value.independent === true && { independent: true }),
+    };
   }
   if (value.kind === "new_tab") {
     return { kind: "new_tab" };
   }
   if (value.kind === "agent") {
     const agentId = trimNonEmpty(value.agentId);
-    return agentId ? { kind: "agent", agentId } : null;
+    return agentId
+      ? { kind: "agent", agentId, ...(value.independent === true && { independent: true }) }
+      : null;
   }
   if (value.kind === "provider_subagent") {
     const parentAgentId = trimNonEmpty(value.parentAgentId);

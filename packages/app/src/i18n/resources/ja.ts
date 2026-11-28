@@ -2,6 +2,7 @@ import { en, type TranslationResources } from "./en";
 import { pluginSettings } from "./plugin-settings";
 
 export const ja: TranslationResources = {
+  conversationQuota: en.conversationQuota,
   schedules: en.schedules,
   scheduleCadence: en.scheduleCadence,
   sidebarCopy: en.sidebarCopy,
@@ -266,7 +267,7 @@ export const ja: TranslationResources = {
       off: "オフ",
     },
     mode: {
-      codexLabels: en.agentControls.mode.codexLabels,
+      labels: en.agentControls.mode.labels,
       title: "モード",
       searchPlaceholder: "モードを検索...",
       selectWithValue: "エージェントモードを選択（{{value}}）",
@@ -442,6 +443,15 @@ export const ja: TranslationResources = {
         started: "開始",
         completed: "完了",
       },
+    },
+    quoteSelection: "引用",
+    forward: {
+      notePlaceholder: "メッセージを追加（任意）",
+      noteHeading: "追加メッセージ",
+      tooLong: "元のメッセージと追記は合計40,000文字以内にしてください。",
+      title: "チームメンバーに転送",
+      sent: "@{{alias}} に転送しました",
+      invalid: "1〜40,000 文字のメッセージを選択してください。",
     },
     turnFooter: {
       workedFor: "作業時間 {{duration}}",
@@ -1701,6 +1711,10 @@ export const ja: TranslationResources = {
     },
   },
   modelSelector: {
+    favorites: "お気に入りのモデル",
+    favoriteModel: "{{model}} をお気に入りに追加",
+    unfavoriteModel: "{{model}} をお気に入りから削除",
+    favoritesFull: "追加するには、先にいずれかを削除してください",
     detailsFor: en.modelSelector.detailsFor,
     title: "プロバイダーを選択",
     selectModel: "モデルを選択",
@@ -2186,7 +2200,7 @@ export const ja: TranslationResources = {
     metadataGeneration: {
       title: "メタデータ生成",
       description:
-        "ワークスペースのタイトル、ブランチ名、コミットメッセージ、プルリクエストの下書きに使用するモデルを選択します",
+        "ワークスペースのタイトル、ブランチ名、コミットメッセージ、プルリクエストの下書きに使用するモデルと指示を選択します",
       selection: "モデル選択",
       automatic: "自動",
       preferred: "手動",
@@ -2194,6 +2208,10 @@ export const ja: TranslationResources = {
       preferredHint: "Paseo が使用するモデルを選択します",
       model: "モデル",
       fallbackHint: "利用できない場合、Paseo は別の利用可能なモデルを使用します",
+      instructions: "指示",
+      instructionsHint: "このホストで生成されるすべてのメタデータに適用されます",
+      instructionsPlaceholder:
+        "例：日本語で書く。タイトルとコミットメッセージの表現を統一する。全角ダッシュを使わない。",
       docs: "ドキュメント",
       saveError: "メタデータ生成を更新できません",
     },

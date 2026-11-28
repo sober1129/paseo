@@ -1,3 +1,4 @@
+import { ConversationQuotaBar } from "@/usage/conversation-quota-bar";
 import { rememberSentMessage, recallMessage, canRecallMessage } from "./recall-message";
 import { useModelHostContext } from "@/screens/workspace/model-host-context";
 import { executionMember } from "@getpaseo/protocol/workspace-team";
@@ -13,6 +14,7 @@ import { v4 as teamTaskUuid } from "uuid";
 import { useWorkspaceTeam } from "@/screens/workspace/workspace-team-context";
 import { useWorkspaceToolbar } from "./workspace-toolbar-context";
 import { recipientIds, useTeamComposerStore } from "@/stores/team-composer-store";
+import { QuoteSelectionContext } from "./quote-selection";
 import { parseTeamMentions, teamMentionCandidates } from "./team-mentions";
 import { TeamGroupFeed } from "@/screens/workspace/team-group-card";
 import {
@@ -37,6 +39,7 @@ import {
   useState,
   useEffect,
   useLayoutEffect,
+  useContext,
   useRef,
   useCallback,
   useMemo,
@@ -1783,6 +1786,7 @@ function ComposerContentImpl({
       });
       if (!result.queued) return;
 
+      setSendError(null);
       replaceUserInput("");
       setSelectedAttachments([]);
       resetSuppression();
@@ -2065,6 +2069,30 @@ function ComposerContentImpl({
     useTeamComposerStore.getState().setCollapsed(teamComposerKey, false);
     requestAnimationFrame(() => focusMessageInputWithPlatformStrategy(messageInputRef));
   }, [teamComposerKey]);
+
+  const quoteTarget = useContext(QuoteSelectionContext);
+  useLayoutEffect(() => {
+    if (!quoteTarget || readOnly || isComposerLocked) return;
+    quoteTarget.current = (text) => {
+      const input = messageInputRef.current;
+      if (!input) return;
+      const draft = input.getText();
+      let separator = "";
+      if (draft && !draft.endsWith("\n\n")) separator = draft.endsWith("\n") ? "\n" : "\n\n";
+      const quote = text
+        .replace(/\r\n?/g, "\n")
+        .split("\n")
+        .map((line) => "> " + line)
+        .join("\n");
+      const next = draft + separator + quote + "\n\n";
+      input.replaceText(next, { start: next.length, end: next.length });
+      input.focus();
+      focusMessageInputForKeyboardAction();
+    };
+    return () => {
+      quoteTarget.current = null;
+    };
+  }, [quoteTarget, readOnly, isComposerLocked, focusMessageInputForKeyboardAction]);
 
   const isVoiceModeForAgent = resolveIsVoiceModeForAgent(voice, serverId, agentId);
 
@@ -2661,6 +2689,13 @@ function ComposerContentImpl({
           <View style={inputAreaContentStyle}>
             {isFullscreen ? null : queueList}
             {!isFullscreen && sendErrorNode}
+            {hasAgent && (
+              <ConversationQuotaBar
+                key={`${serverId}:${agentId}`}
+                serverId={serverId}
+                agentId={agentId}
+              />
+            )}
 
             <View ref={messageInputContainerRef} style={messageInputContainerStyle}>
               {!isFullscreen && (

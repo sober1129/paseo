@@ -30,6 +30,7 @@ import { shallow, useShallow } from "zustand/shallow";
 import { useStoreWithEqualityFn } from "zustand/traditional";
 import { AgentStreamView, type AgentStreamViewHandle } from "@/agent-stream/view";
 import { ArchivedAgentCallout } from "@/components/archived-agent-callout";
+import { QuoteSelectionContext } from "@/composer/quote-selection";
 import { ComposerDock } from "@/composer/dock";
 import { FileDropZone } from "@/components/file-drop/file-drop-zone";
 import { useRetainedPanelActive } from "@/components/retained-panel";
@@ -98,7 +99,7 @@ import {
   useSessionStore,
 } from "@/stores/session-store";
 import { useWorkspaceLayoutStore, collectAllTabs } from "@/stores/workspace-layout-store";
-import { buildWorkspaceTabPersistenceKey } from "@/workspace-tabs/model";
+import { buildWorkspaceTabPersistenceKey, isIndependentAgentTab } from "@/workspace-tabs/model";
 import { openWorkspaceChanges } from "@/workspace-tabs/open-supporting-view";
 import { useSettings } from "@/hooks/use-settings";
 import type { Theme } from "@/styles/theme";
@@ -428,7 +429,7 @@ function DraftPanel() {
             (c.id === current.id ? state.layoutByWorkspace[ownerKey]! : c.layout).root,
           ).some((tab) => tab.tabId === tabId),
         );
-        if (!origin || origin.endedAt) {
+        if (!origin || (origin.endedAt && !target.independent)) {
           const client = useSessionStore.getState().sessions[serverId]?.client;
           if (client)
             void client.archiveAgent(agentSnapshot.id).catch((error) => toast.error(String(error)));
@@ -439,9 +440,13 @@ function DraftPanel() {
       const normalized = normalizeAgentSnapshot(agentSnapshot, serverId);
       const agent = applyLegacyDaemonWorkspaceOwnership({ serverId, agent: normalized });
       getHostRuntimeStore().acceptAgentSnapshot(serverId, agent);
-      retargetCurrentTab({ kind: "agent", agentId: agentSnapshot.id });
+      retargetCurrentTab({
+        kind: "agent",
+        agentId: agentSnapshot.id,
+        ...(target.independent && { independent: true }),
+      });
     },
-    [retargetCurrentTab, serverId, workspaceId, tabId, layoutOwner, toast],
+    [retargetCurrentTab, serverId, workspaceId, tabId, layoutOwner, toast, target.independent],
   );
 
   return (
@@ -1205,8 +1210,9 @@ const ChatAgentReadyContent = memo(function ChatAgentReadyContent({
   const conversationTeam = useWorkspaceTeam()?.team;
   const pane = usePaneContext();
   const ownerKey = buildWorkspaceTabPersistenceKey(pane.layoutOwner ?? pane)!;
-  const conversationEnded = useWorkspaceLayoutStore((state) =>
-    Boolean(activeConversation(state, ownerKey)?.endedAt),
+  const conversationEnded = useWorkspaceLayoutStore(
+    (state) =>
+      !isIndependentAgentTab(pane.target) && Boolean(activeConversation(state, ownerKey)?.endedAt),
   );
   const showsComposer =
     pane.host !== "sheet" &&
@@ -1360,7 +1366,11 @@ const ChatAgentReadyContent = memo(function ChatAgentReadyContent({
   );
 
   const dock = (
-    <ChatSurface disabled={isArchivingCurrentAgent} fullscreen={isComposerFullscreen}>
+    <ChatSurface
+      quoteEnabled={isHydrated}
+      disabled={isArchivingCurrentAgent}
+      fullscreen={isComposerFullscreen}
+    >
       {dockContent}
       {composerSection}
       {dockOverlay}
@@ -1392,16 +1402,21 @@ function ChatSurface({
   children,
   disabled,
   fullscreen,
+  quoteEnabled,
 }: {
   children: [ReactNode, ReactNode, ReactNode];
   disabled: boolean;
   fullscreen: boolean;
+  quoteEnabled: boolean;
 }) {
+  const quoteTarget = useRef<((text: string) => void) | null>(null);
   const surfaceStyle = usePaneSurfaceStyle();
   return (
-    <FileDropZone style={[styles.container, surfaceStyle]} disabled={disabled}>
-      <ComposerDock fullscreen={fullscreen}>{children}</ComposerDock>
-    </FileDropZone>
+    <QuoteSelectionContext.Provider value={isWeb && quoteEnabled ? quoteTarget : null}>
+      <FileDropZone style={[styles.container, surfaceStyle]} disabled={disabled}>
+        <ComposerDock fullscreen={fullscreen}>{children}</ComposerDock>
+      </FileDropZone>
+    </QuoteSelectionContext.Provider>
   );
 }
 
@@ -1711,6 +1726,8 @@ function ActiveAgentComposer({
         retargetCurrentTab({
           kind: "draft",
           draftId: generateDraftId(),
+          ...(paneContext.target.kind === "agent" &&
+            paneContext.target.independent && { independent: true }),
           setup: buildDraftAgentSetup(agent),
         });
       } else {
@@ -1725,6 +1742,7 @@ function ActiveAgentComposer({
       closeCurrentTab,
       hideWorkspaceAgent,
       retargetCurrentTab,
+      paneContext.target,
       serverId,
       unpinWorkspaceAgent,
       workspaceId,

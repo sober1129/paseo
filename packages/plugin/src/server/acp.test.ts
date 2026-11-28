@@ -51,7 +51,7 @@ function openInput(
     type: "session.open",
     requestId: "open-1",
     sessionId: "session-1",
-    config: { cwd: "/repo", env: {}, mcpServers: {}, settings, persist: true },
+    config: { cwd: process.cwd(), env: {}, mcpServers: {}, settings, persist: true },
     history: "skip",
   };
 }
@@ -494,7 +494,7 @@ lines.on("line", (line) => {
       capabilities: ["prompt.message"],
     });
     expect(harness.instances).toHaveLength(1);
-    expect(harness.instances[0]).toMatchObject({ readsCanceled: true, writesClosed: true });
+    expect(harness.instances[0]).toMatchObject({ readsCanceled: false, writesClosed: false });
 
     const events: ProviderEvent[] = [];
     connection.onEvent((event) => events.push(event));
@@ -1142,7 +1142,7 @@ describe("runAcpProvider streamed chunks without messageId (#4699)", () => {
       { id: "agent_message_chunk:1", text: "- **Current temperature**: 25°C" },
       { id: "agent_message_chunk:2", text: "next turn" },
       { id: "agent_thought_chunk:3", text: "think A" },
-      { id: "m-explicit", text: "say" },
+      { id: JSON.stringify(["agent_message_chunk", "m-explicit"]), text: "say" },
       { id: "agent_thought_chunk:4", text: "think B" },
     ]);
     await connection.close();

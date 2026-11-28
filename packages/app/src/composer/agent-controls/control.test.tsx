@@ -58,7 +58,10 @@ vi.mock("@/components/ui/form-field", () => ({
   },
 }));
 vi.mock("./mode-control", () => ({ AgentModeControl: () => null }));
-vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock("react-i18next", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("react-i18next")>()),
+  useTranslation: () => ({ t: (key: string) => key }),
+}));
 vi.mock("@/components/ui/combobox", () => ({
   Combobox: function TestCombobox({
     open,

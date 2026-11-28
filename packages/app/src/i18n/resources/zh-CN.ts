@@ -2,6 +2,17 @@ import type { TranslationResources } from "./en";
 import { pluginSettings } from "./plugin-settings";
 
 export const zhCN: TranslationResources = {
+  conversationQuota: {
+    loading: "正在获取额度…",
+    unavailable: "额度暂不可用",
+    details: "额度详情",
+    used: "已用 {{percent}}",
+    reset: "{{minutes}} 分钟后恢复",
+    resetting: "等待额度更新",
+    updated: "{{minutes}} 分钟前更新",
+    stale: "数据可能已过期",
+    full: "额度已满",
+  },
   schedules: {
     loadFailed: "无法加载计划",
     newSchedule: "新建计划",
@@ -676,10 +687,10 @@ export const zhCN: TranslationResources = {
       off: "关闭",
     },
     mode: {
-      codexLabels: { auto: "请求批准", "auto-review": "自动审查", "full-access": "完全访问" },
+      labels: { auto: "请求批准", "auto-review": "自动审查", "full-access": "完全访问" },
       title: "模式",
-      searchPlaceholder: "搜索 modes...",
-      selectWithValue: "选择 Agent mode（{{value}}）",
+      searchPlaceholder: "搜索模式…",
+      selectWithValue: "选择智能体模式（{{value}}）",
     },
     hints: {
       thinking: "推理模式",
@@ -848,6 +859,15 @@ export const zhCN: TranslationResources = {
         started: "已开始",
         completed: "已完成",
       },
+    },
+    quoteSelection: "引用",
+    forward: {
+      notePlaceholder: "追加消息（选填）",
+      noteHeading: "追加消息",
+      tooLong: "原文和追加消息合计超过 40,000 个字符，请缩短追加消息。",
+      title: "转发给队友",
+      sent: "已转发给 @{{alias}}",
+      invalid: "请选择有正文且不超过 40,000 个字符的消息。",
     },
     turnFooter: {
       workedFor: "工作了 {{duration}}",
@@ -2215,6 +2235,10 @@ export const zhCN: TranslationResources = {
     },
   },
   modelSelector: {
+    favorites: "收藏模型",
+    favoriteModel: "收藏 {{model}}",
+    unfavoriteModel: "取消收藏 {{model}}",
+    favoritesFull: "先取消一个再添加",
     detailsFor: "查看 {{model}} 详情",
     title: "选择 provider",
     selectModel: "选择模型",
@@ -2739,7 +2763,6 @@ export const zhCN: TranslationResources = {
     },
     metadataGeneration: {
       title: "元数据生成",
-      description: "选择 Paseo 用于工作区标题、分支名称、提交消息和拉取请求草稿的模型",
       selection: "模型选择",
       automatic: "自动",
       preferred: "手动",
@@ -2747,6 +2770,11 @@ export const zhCN: TranslationResources = {
       preferredHint: "选择 Paseo 使用的模型",
       model: "模型",
       fallbackHint: "如果不可用，Paseo 会改用其他可用模型",
+      description: "选择 Paseo 用于工作区标题、分支名称、提交消息和拉取请求草稿的模型和指令",
+      instructions: "指令",
+      instructionsHint: "应用于此主机上生成的所有元数据",
+      instructionsPlaceholder:
+        "例如：使用简体中文编写。保持标题与提交信息的风格一致。不要使用破折号。",
       docs: "文档",
       saveError: "无法更新元数据生成设置",
     },

@@ -23,9 +23,10 @@ import {
   AlertTriangle,
   Check,
   ChevronRight,
+  ChevronDown,
   Info,
   Pencil,
-  Plus,
+  Star,
   Search,
   Settings,
 } from "lucide-react-native";
@@ -38,6 +39,14 @@ import {
 import { AdaptiveModalSheet, type SheetHeader } from "@/components/adaptive-modal-sheet";
 import { HoverCard, HoverCardTrigger, HoverCardContent } from "@/components/ui/hover-card";
 import { formatThinkingOptionLabel } from "@/agent-controls/labels";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { toolbarLabelTriggerStyle } from "@/components/ui/toolbar-label-trigger";
 import { Button } from "@/components/ui/button";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -54,6 +63,11 @@ import {
   type ProviderSelectionModelRow,
   type ProviderSelectorProvider,
 } from "@/provider-selection/provider-selection";
+import {
+  MAX_MODEL_FAVORITES,
+  useModelFavorites,
+  type ModelFavorite,
+} from "@/stores/model-favorites-store";
 import { useProviderSettingsStore } from "@/stores/provider-settings-store";
 import { useCurrentOverlayLayer } from "@/lib/overlay-root";
 import { ICON_SIZE, type Theme } from "@/styles/theme";
@@ -66,17 +80,20 @@ import {
 } from "@/components/model-browser-view";
 
 const DESKTOP_PROVIDER_VIEW_MIN_HEIGHT = 220;
-const DESKTOP_PROVIDER_VIEW_MAX_HEIGHT = 400;
+const VISIBLE_MODEL_ROWS = 6;
+const FAVORITE_ROW_HEIGHT = 28;
+const FAVORITE_HEADING_HEIGHT = 24;
 const DESKTOP_PROVIDER_VIEW_BASE_HEIGHT = 80;
-const DESKTOP_MODEL_ROW_HEIGHT = 40;
+const MODEL_ROW_HEIGHT = 40;
 
 const ThemedAlertTriangle = withUnistyles(AlertTriangle);
 const ThemedInfo = withUnistyles(Info);
 const ThemedCheck = withUnistyles(Check);
+const ThemedChevronDown = withUnistyles(ChevronDown);
 const ThemedChevronRight = withUnistyles(ChevronRight);
 const ThemedLoadingSpinner = withUnistyles(LoadingSpinner);
 const ThemedPencil = withUnistyles(Pencil);
-const ThemedPlus = withUnistyles(Plus);
+const ThemedStar = withUnistyles(Star);
 const ThemedSearch = withUnistyles(Search);
 const ThemedSettings = withUnistyles(Settings);
 
@@ -173,7 +190,6 @@ export interface ModelBrowserState {
   selectedModelLabel: string;
   triggerLabel: string;
   desktopFixedHeight: number | undefined;
-  isProviderView: boolean;
   prepareToOpen: () => void;
   showAll: () => void;
   reset: () => void;
@@ -258,12 +274,38 @@ function resolveDesktopFixedHeight(
   providers: ProviderSelectorProvider[],
 ): number {
   const modelCount = countModelsInView(view, providers);
-  return Math.min(
-    Math.max(
-      DESKTOP_PROVIDER_VIEW_MIN_HEIGHT,
-      DESKTOP_PROVIDER_VIEW_BASE_HEIGHT + modelCount * DESKTOP_MODEL_ROW_HEIGHT,
-    ),
-    DESKTOP_PROVIDER_VIEW_MAX_HEIGHT,
+  return Math.max(
+    DESKTOP_PROVIDER_VIEW_MIN_HEIGHT,
+    DESKTOP_PROVIDER_VIEW_BASE_HEIGHT + Math.min(modelCount, VISIBLE_MODEL_ROWS) * MODEL_ROW_HEIGHT,
+  );
+}
+
+function ProviderMenuItem({
+  provider,
+  selected,
+  onSelect,
+  serverId,
+}: {
+  provider: ProviderSelectorProvider;
+  selected: boolean;
+  onSelect: ModelBrowserState["drillDown"];
+  serverId: string | null;
+}) {
+  const { id, label } = provider;
+  const selectProvider = useCallback(() => onSelect(id, label), [id, label, onSelect]);
+  const icon = useMemo(
+    () => <ModelProviderGlyph provider={id} serverId={serverId} size={ICON_SIZE.sm} />,
+    [id, serverId],
+  );
+  return (
+    <DropdownMenuItem
+      testID={`model-header-provider-${id}`}
+      selected={selected}
+      leading={icon}
+      onSelect={selectProvider}
+    >
+      {label}
+    </DropdownMenuItem>
   );
 }
 
@@ -343,15 +385,50 @@ export function useModelBrowser({
     }
     return {
       title: view.providerLabel,
-      leading: (
+      leading: singleProviderView ? (
         <ModelProviderGlyph
           provider={view.providerId}
           serverId={serverId}
           size={ICON_SIZE.md}
           tone="foreground"
         />
+      ) : undefined,
+      titleContent: singleProviderView ? undefined : (
+        <DropdownMenu compactMode="popover">
+          <DropdownMenuTrigger
+            style={toolbarLabelTriggerStyle}
+            accessibilityRole="button"
+            accessibilityLabel={`${t("modelSelector.title")} · ${view.providerLabel}`}
+            testID="model-header-provider"
+          >
+            <ModelProviderGlyph
+              provider={view.providerId}
+              serverId={serverId}
+              size={ICON_SIZE.md}
+              tone="foreground"
+            />
+            <Text style={styles.providerMenuTitle} numberOfLines={1}>
+              {view.providerLabel}
+            </Text>
+            <ThemedChevronDown size={ICON_SIZE.xs} uniProps={foregroundMutedMapping} />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" width={220} testID="model-header-provider-menu">
+            {providers.map((provider) => (
+              <ProviderMenuItem
+                key={provider.id}
+                provider={provider}
+                selected={provider.id === view.providerId}
+                onSelect={drillDown}
+                serverId={serverId}
+              />
+            ))}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={showAll}>
+              {t("modelSelector.searchAllPlaceholder")}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       ),
-      back: singleProviderView ? undefined : { onPress: showAll },
       actions: (
         <View style={styles.headerActionRow}>
           <ProviderSettingsAction
@@ -375,6 +452,8 @@ export function useModelBrowser({
     };
   }, [
     autoFocusSearch,
+    drillDown,
+    providers,
     handleSearchQueryChange,
     searchResetKey,
     serverId,
@@ -402,9 +481,12 @@ export function useModelBrowser({
     return isPlaceholder ? selectedModelLabel : buildSelectedTriggerLabel(selectedModelLabel);
   }, [selectedModelLabel, t]);
 
+  const favoriteCount = useModelFavorites((state) => state.favorites.length);
   const desktopFixedHeight = useMemo(
-    () => resolveDesktopFixedHeight(view, providers),
-    [providers, view],
+    () =>
+      resolveDesktopFixedHeight(view, providers) +
+      (favoriteCount ? FAVORITE_HEADING_HEIGHT + favoriteCount * FAVORITE_ROW_HEIGHT : 0),
+    [providers, view, favoriteCount],
   );
 
   return {
@@ -420,7 +502,6 @@ export function useModelBrowser({
     selectedModelLabel,
     triggerLabel,
     desktopFixedHeight,
-    isProviderView: view.kind === "provider",
     prepareToOpen,
     showAll,
     reset,
@@ -439,6 +520,7 @@ interface ModelBrowserPressableProps {
     | ((state: PressableStateCallbackType & { hovered?: boolean }) => StyleProp<ViewStyle>);
   onPress: () => void;
   hitSlop?: number;
+  disabled?: boolean;
   accessibilityLabel?: string;
   /** Only rows that can express selection pass this; the rest stay unannotated. */
   accessibilitySelected?: boolean;
@@ -450,6 +532,7 @@ function ModelBrowserPressable({
   style,
   onPress,
   hitSlop,
+  disabled = false,
   accessibilityLabel,
   accessibilitySelected,
   testID,
@@ -461,6 +544,7 @@ function ModelBrowserPressable({
   // interactive, while maxDistance makes a real scroll fail instead of select.
   const tapGesture = useMemo(() => {
     const gesture = Gesture.Tap()
+      .enabled(!disabled)
       .maxDistance(8)
       .shouldCancelWhenOutside(true)
       .runOnJS(true)
@@ -474,7 +558,7 @@ function ModelBrowserPressable({
       gesture.simultaneousWithExternalGesture(independentScrollGesture);
     }
     return gesture;
-  }, [hitSlop, independentScrollGesture, onPress]);
+  }, [hitSlop, independentScrollGesture, onPress, disabled]);
   const handlePress = useCallback(
     (event: GestureResponderEvent) => {
       event.stopPropagation();
@@ -484,19 +568,20 @@ function ModelBrowserPressable({
   );
   const handleAccessibilityAction = useCallback(
     (event: AccessibilityActionEvent) => {
-      if (event.nativeEvent.actionName === "activate") onPress();
+      if (!disabled && event.nativeEvent.actionName === "activate") onPress();
     },
-    [onPress],
+    [disabled, onPress],
   );
   const accessibilityState = useMemo(
-    () => (accessibilitySelected === undefined ? undefined : { selected: accessibilitySelected }),
-    [accessibilitySelected],
+    () => ({ selected: accessibilitySelected, disabled }),
+    [accessibilitySelected, disabled],
   );
 
   if (!independentScrollGesture) {
     return (
       <Pressable
         onPress={handlePress}
+        disabled={disabled}
         hitSlop={hitSlop}
         style={style}
         accessibilityRole="button"
@@ -700,6 +785,118 @@ function ModelDetails({ row }: { row: ProviderSelectionModelRow }) {
   );
 }
 
+const savedStarMapping = (theme: Theme) => ({
+  color: theme.colors.accent,
+  fill: theme.colors.accent,
+});
+
+function FavoriteButton({
+  model,
+  saved,
+  disabled = false,
+  pinned = false,
+}: {
+  model: ModelFavorite;
+  saved: boolean;
+  disabled?: boolean;
+  pinned?: boolean;
+}) {
+  const { t } = useTranslation();
+  const toggle = useModelFavorites((state) => state.toggle);
+  const handleToggle = useCallback(() => toggle(model), [toggle, model]);
+  return (
+    <ModelBrowserPressable
+      accessibilityLabel={t(
+        saved ? "modelSelector.unfavoriteModel" : "modelSelector.favoriteModel",
+        { model: model.modelLabel },
+      )}
+      disabled={disabled}
+      onPress={handleToggle}
+      style={[styles.favoriteButton, disabled && styles.unavailable]}
+      testID={`model-${pinned ? "unpin" : "star"}-${model.provider}-${model.modelId}`}
+    >
+      <ThemedStar
+        size={ICON_SIZE.sm}
+        uniProps={saved ? savedStarMapping : foregroundMutedMapping}
+      />
+    </ModelBrowserPressable>
+  );
+}
+
+function FavoriteModelRow({
+  model,
+  available,
+  selected,
+  onSelect,
+}: {
+  model: ModelFavorite;
+  available: boolean;
+  selected: boolean;
+  onSelect: ModelBrowserProps["onSelect"];
+}) {
+  const handleSelect = useCallback(
+    () => onSelect(model.provider, model.modelId),
+    [onSelect, model.provider, model.modelId],
+  );
+  return (
+    <View style={styles.favoriteRow}>
+      <ModelBrowserPressable
+        style={[styles.favoriteSelection, !available && styles.unavailable]}
+        disabled={!available}
+        accessibilitySelected={selected}
+        onPress={handleSelect}
+        testID={`model-pick-favorite-${model.provider}:${model.modelId}`}
+      >
+        <Text numberOfLines={1} style={styles.favoriteName}>
+          <Text style={styles.favoriteProvider}>{model.providerLabel} · </Text>
+          {model.modelLabel}
+        </Text>
+        {selected && <ThemedCheck size={ICON_SIZE.sm} uniProps={foregroundMutedMapping} />}
+      </ModelBrowserPressable>
+      <FavoriteButton model={model} saved pinned />
+    </View>
+  );
+}
+
+function FavoriteModels({ state, onSelect }: Pick<ModelBrowserProps, "state" | "onSelect">) {
+  const { t } = useTranslation();
+  const favorites = useModelFavorites((store) => store.favorites);
+  const catalog = useMemo(
+    () => new Map(getAllProviderModelRows(state.providers).map((row) => [row.favoriteKey, row])),
+    [state.providers],
+  );
+  if (!favorites.length) return null;
+  return (
+    <View style={styles.favorites} testID="model-favorites">
+      <Text style={styles.favoriteHeading} numberOfLines={1}>
+        {t("modelSelector.favorites")} {favorites.length}/{MAX_MODEL_FAVORITES}
+        {favorites.length === MAX_MODEL_FAVORITES && ` · ${t("modelSelector.favoritesFull")}`}
+      </Text>
+      {favorites.map((favorite) => {
+        const key = `${favorite.provider}:${favorite.modelId}`;
+        const available = catalog.get(key);
+        const alias =
+          !available &&
+          [...catalog.values()].some(
+            (row) => row.provider === favorite.provider && row.aliases?.includes(favorite.modelId),
+          );
+        return (
+          <FavoriteModelRow
+            key={key}
+            model={available ?? favorite}
+            available={!!available || alias}
+            selected={
+              state.selectedProvider === favorite.provider &&
+              state.selectedModel === favorite.modelId
+            }
+            onSelect={onSelect}
+          />
+        );
+      })}
+    </View>
+  );
+}
+
 function ModelRow({
   row,
   serverId,
@@ -720,8 +917,15 @@ function ModelRow({
   onEditProfiles?: () => void;
 }) {
   const { t } = useTranslation();
+  const favorites = useModelFavorites((store) => store.favorites);
+  const saved = favorites.some(
+    (model) => model.provider === row.provider && model.modelId === row.modelId,
+  );
   const compact = useIsCompactFormFactor();
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const openDetails = useCallback(() => setDetailsOpen(true), []);
+  const closeDetails = useCallback(() => setDetailsOpen(false), []);
+  const detailHeader = useMemo(() => ({ title: row.modelLabel }), [row.modelLabel]);
   const compactDetails = !!row.modelId && (compact || isNative);
   const [isHovered, setIsHovered] = useState(false);
   const leadingSlot = useMemo(
@@ -809,8 +1013,14 @@ function ModelRow({
       >
         <View style={styles.browserRowContent}>
           <View style={styles.browserRowLeading}>{leadingSlot}</View>
-          <View style={[styles.browserRowText, description && styles.browserRowTextInline]}>
-            <Text numberOfLines={1} style={styles.browserRowLabel}>
+          <View
+            style={[
+              styles.browserRowText,
+              styles.modelRowText,
+              description && styles.browserRowTextInline,
+            ]}
+          >
+            <Text numberOfLines={1} style={[styles.browserRowLabel, styles.modelRowLabel]}>
               {row.modelLabel}
             </Text>
             {description ? (
@@ -825,28 +1035,31 @@ function ModelRow({
                 <ThemedCheck size={ICON_SIZE.sm} uniProps={foregroundMutedMapping} />
               ) : null}
             </View>
+            <View style={styles.rowIconButton} />
             {compactDetails && <View style={styles.rowIconButton} />}
             {profileAction ? <View style={styles.rowIconButton} /> : null}
           </View>
         </View>
       </ModelBrowserPressable>
-      {/* The row renders a <button> on web, so its profile action sits beside it,
-          over the slot reserved above, rather than inside it. */}
-      {profileAction || compactDetails ? (
-        <View style={styles.modelRowProfileActionSlot} pointerEvents="box-none">
-          {compactDetails && (
-            <ModelBrowserPressable
-              style={styles.detailsButton}
-              accessibilityLabel={t("modelSelector.detailsFor", { model: row.modelLabel })}
-              onPress={() => setDetailsOpen(true)}
-              testID={`model-info-${row.provider}-${row.modelId}`}
-            >
-              <ThemedInfo size={ICON_SIZE.sm} uniProps={foregroundMutedMapping} />
-            </ModelBrowserPressable>
-          )}
-          {profileAction}
-        </View>
-      ) : null}
+      {/* Keep the row actions beside the selection button for keyboard and touch input. */}
+      <View style={styles.modelRowProfileActionSlot} pointerEvents="box-none">
+        {compactDetails && (
+          <ModelBrowserPressable
+            style={styles.detailsButton}
+            accessibilityLabel={t("modelSelector.detailsFor", { model: row.modelLabel })}
+            onPress={openDetails}
+            testID={`model-info-${row.provider}-${row.modelId}`}
+          >
+            <ThemedInfo size={ICON_SIZE.sm} uniProps={foregroundMutedMapping} />
+          </ModelBrowserPressable>
+        )}
+        {profileAction}
+        <FavoriteButton
+          model={row}
+          saved={saved}
+          disabled={!saved && favorites.length >= MAX_MODEL_FAVORITES}
+        />
+      </View>
     </View>
   );
   if (!row.modelId) return rowElement;
@@ -857,8 +1070,8 @@ function ModelRow({
         {detailsOpen && (
           <AdaptiveModalSheet
             visible
-            onClose={() => setDetailsOpen(false)}
-            header={{ title: row.modelLabel }}
+            onClose={closeDetails}
+            header={detailHeader}
             testID="model-detail-sheet"
           >
             <ModelDetails row={row} />
@@ -975,48 +1188,6 @@ function AgentProfilesPickerSection({
         <AgentProfilePickerRowView key={row.id} row={row} onApply={handleApply} />
       ))}
     </View>
-  );
-}
-
-function CreateAgentProfileRow({ onPress }: { onPress: () => void }) {
-  const { t } = useTranslation();
-  const leadingSlot = useMemo(
-    () => (
-      <View testID="model-profiles-create-icon">
-        <ThemedPlus size={ICON_SIZE.sm} uniProps={foregroundMutedMapping} />
-      </View>
-    ),
-    [],
-  );
-  return (
-    <ModelBrowserRow
-      label={t("modelSelector.createProfile")}
-      labelMuted
-      leadingSlot={leadingSlot}
-      onPress={onPress}
-      testID="model-profiles-empty"
-    />
-  );
-}
-
-function AgentProfilesPickerContent({
-  rows,
-  onApplyProfile,
-  onEditProfiles,
-}: {
-  rows: AgentProfilePickerRowModel[];
-  onApplyProfile?: (profileId: string) => void;
-  onEditProfiles?: () => void;
-}) {
-  if (rows.length === 0) {
-    return onEditProfiles ? <CreateAgentProfileRow onPress={onEditProfiles} /> : null;
-  }
-  return (
-    <AgentProfilesPickerSection
-      rows={rows}
-      onApplyProfile={onApplyProfile}
-      onEditProfiles={onEditProfiles}
-    />
   );
 }
 
@@ -1150,11 +1321,10 @@ function IndependentModelList({
         renderItem={renderItem}
         ListHeaderComponent={header}
         keyExtractor={getModelRowKey}
-        style={styles.virtualizedModelList}
+        style={[styles.virtualizedModelList, styles.modelListCap]}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.virtualizedModelListContent}
         nestedScrollEnabled
         testID="compact-model-list"
       />
@@ -1171,10 +1341,7 @@ function IndependentProviderList({ children }: { children: React.ReactNode }) {
     <IndependentScrollBoundary>
       <ScrollView
         style={styles.virtualizedModelList}
-        contentContainerStyle={[
-          styles.virtualizedModelListContent,
-          styles.virtualizedProviderListContent,
-        ]}
+        contentContainerStyle={styles.virtualizedProviderListContent}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
@@ -1250,21 +1417,20 @@ function ModelRowList({
         renderItem={renderItem}
         ListHeaderComponent={header}
         keyExtractor={keyExtractor}
-        style={styles.virtualizedModelList}
+        style={[styles.virtualizedModelList, styles.modelListCap]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.virtualizedModelListContent}
       />
     );
   }
 
   return (
-    <View>
+    <ScrollView style={styles.modelListCap} keyboardShouldPersistTaps="handled">
       {header}
       {rows.map((row) => (
         <View key={row.favoriteKey}>{renderItem({ item: row })}</View>
       ))}
-    </View>
+    </ScrollView>
   );
 }
 
@@ -1358,21 +1524,14 @@ function ProviderModelBrowserContent({
   );
   const profileHeader = useMemo(
     () =>
-      normalizedQuery.length === 0 && showProfilesSection && profiles ? (
-        <AgentProfilesPickerContent
+      normalizedQuery.length === 0 && showProfilesSection && providerProfileRows.length > 0 ? (
+        <AgentProfilesPickerSection
           rows={providerProfileRows}
           onApplyProfile={onApplyProfile}
           onEditProfiles={onEditProfiles}
         />
       ) : undefined,
-    [
-      normalizedQuery,
-      onApplyProfile,
-      onEditProfiles,
-      profiles,
-      providerProfileRows,
-      showProfilesSection,
-    ],
+    [normalizedQuery, onApplyProfile, onEditProfiles, providerProfileRows, showProfilesSection],
   );
 
   if (!provider) return <ModelSearchEmptyState />;
@@ -1514,8 +1673,8 @@ function ModelBrowserContent({
 
   const allProvidersContent = (
     <View>
-      {showProfilesSection && profiles ? (
-        <AgentProfilesPickerContent
+      {showProfilesSection && profiles?.rows.length ? (
+        <AgentProfilesPickerSection
           rows={profiles.rows}
           onApplyProfile={onApplyProfile}
           onEditProfiles={onEditProfiles}
@@ -1524,7 +1683,7 @@ function ModelBrowserContent({
       {rootBrowseContent ??
         (providers.length > 0 ? (
           <View>
-            {showProfilesSection && profiles ? (
+            {showProfilesSection && profiles?.rows.length ? (
               <View style={styles.sectionHeading}>
                 <Text style={styles.sectionHeadingText}>{t("modelSelector.providers")}</Text>
               </View>
@@ -1545,10 +1704,7 @@ function ModelBrowserContent({
   ) : (
     <SheetScrollView
       style={styles.virtualizedModelList}
-      contentContainerStyle={[
-        styles.virtualizedModelListContent,
-        styles.virtualizedProviderListContent,
-      ]}
+      contentContainerStyle={styles.virtualizedProviderListContent}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
       showsVerticalScrollIndicator={false}
@@ -1573,31 +1729,70 @@ export function ModelBrowser({
   showProfilesSection,
 }: ModelBrowserProps) {
   return (
-    <ModelBrowserContent
-      serverId={state.serverId}
-      view={state.view}
-      providers={state.providers}
-      selectedProvider={state.selectedProvider}
-      selectedModel={state.selectedModel}
-      searchQuery={state.searchQuery}
-      isSearchFocused={state.isSearchFocused}
-      profiles={state.profiles}
-      onSelect={onSelect}
-      onApplyProfile={onApplyProfile}
-      onEditProfiles={onEditProfiles}
-      onEditProfile={onEditProfile}
-      onDrillDown={state.drillDown}
-      onRetryProvider={onRetryProvider}
-      isRetryingProvider={isRetryingProvider}
-      scrolling={scrolling}
-      searchAllOnFocus={searchAllOnFocus}
-      rootBrowseContent={rootBrowseContent}
-      showProfilesSection={showProfilesSection}
-    />
+    <>
+      <FavoriteModels state={state} onSelect={onSelect} />
+      <ModelBrowserContent
+        serverId={state.serverId}
+        view={state.view}
+        providers={state.providers}
+        selectedProvider={state.selectedProvider}
+        selectedModel={state.selectedModel}
+        searchQuery={state.searchQuery}
+        isSearchFocused={state.isSearchFocused}
+        profiles={state.profiles}
+        onSelect={onSelect}
+        onApplyProfile={onApplyProfile}
+        onEditProfiles={onEditProfiles}
+        onEditProfile={onEditProfile}
+        onDrillDown={state.drillDown}
+        onRetryProvider={onRetryProvider}
+        isRetryingProvider={isRetryingProvider}
+        scrolling={scrolling}
+        searchAllOnFocus={searchAllOnFocus}
+        rootBrowseContent={rootBrowseContent}
+        showProfilesSection={showProfilesSection}
+      />
+    </>
   );
 }
 
 const styles = StyleSheet.create((theme) => ({
+  modelListCap: { maxHeight: VISIBLE_MODEL_ROWS * MODEL_ROW_HEIGHT },
+  favorites: { paddingHorizontal: isWeb ? theme.spacing[3] : theme.spacing[6], flexShrink: 0 },
+  favoriteHeading: {
+    height: FAVORITE_HEADING_HEIGHT,
+    lineHeight: FAVORITE_HEADING_HEIGHT,
+    color: theme.colors.foregroundMuted,
+    fontSize: theme.fontSize.sm,
+  },
+  favoriteRow: {
+    height: FAVORITE_ROW_HEIGHT,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: theme.spacing[1],
+  },
+  favoriteSelection: {
+    flex: 1,
+    height: "100%",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: theme.spacing[1],
+  },
+  favoriteProvider: { color: theme.colors.foregroundMuted },
+  favoriteName: { flex: 1, fontSize: theme.fontSize.base, color: theme.colors.foreground },
+  favoriteButton: {
+    width: 24,
+    height: FAVORITE_ROW_HEIGHT,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  unavailable: { opacity: 0.45 },
+  providerMenuTitle: {
+    flexShrink: 1,
+    color: theme.colors.foreground,
+    fontSize: theme.fontSize.base,
+    fontWeight: theme.fontWeight.medium,
+  },
   headerActionRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -1660,7 +1855,7 @@ const styles = StyleSheet.create((theme) => ({
     right: isWeb ? theme.spacing[3] : theme.spacing[6],
     justifyContent: "center",
   },
-  browserModelRow: isWeb ? {} : { marginBottom: theme.spacing[1] },
+  browserModelRow: { height: MODEL_ROW_HEIGHT, justifyContent: "center" },
   browserRowHovered: {
     backgroundColor: theme.colors.surface1,
   },
@@ -1689,6 +1884,8 @@ const styles = StyleSheet.create((theme) => ({
     flex: 1,
     flexShrink: 1,
   },
+  modelRowText: { minWidth: 0, overflow: "hidden" },
+  modelRowLabel: { maxWidth: "100%" },
   browserRowTextInline: {
     flexDirection: "row",
     alignItems: "baseline",
@@ -1771,12 +1968,8 @@ const styles = StyleSheet.create((theme) => ({
   virtualizedModelList: {
     flex: 1,
   },
-  virtualizedModelListContent: {
-    paddingTop: theme.spacing[1],
-    paddingBottom: theme.spacing[8],
-  },
   virtualizedProviderListContent: {
-    paddingTop: 0,
+    paddingBottom: theme.spacing[8],
   },
   providerIconMuted: {
     color: theme.colors.foregroundMuted,

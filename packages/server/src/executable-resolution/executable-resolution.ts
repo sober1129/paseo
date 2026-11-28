@@ -1,5 +1,6 @@
 import { createRequire } from "node:module";
-import { existsSync } from "node:fs";
+import { constants as fsConstants, existsSync } from "node:fs";
+import { access, stat } from "node:fs/promises";
 import { delimiter, resolve } from "node:path";
 import type { ProcessEnvRecord } from "../server/paseo-env.js";
 import { execCommand } from "../utils/spawn.js";
@@ -18,8 +19,12 @@ function hasPathSeparator(value: string): boolean {
   return value.includes("/") || value.includes("\\");
 }
 
-async function enumerateCandidates(name: string, env?: ProcessEnvRecord): Promise<string[]> {
-  if (process.platform !== "win32" && existsSync("/usr/bin/which")) {
+async function enumerateCandidates(
+  name: string,
+  env?: ProcessEnvRecord,
+  probe = true,
+): Promise<string[]> {
+  if (probe && process.platform !== "win32" && existsSync("/usr/bin/which")) {
     return enumerateCandidatesViaSystemWhich(name, env);
   }
   return enumerateCandidatesViaLibrary(name, env);
@@ -144,39 +149,62 @@ export async function findExecutableWithoutProbing(
   return candidates[0] ?? null;
 }
 
+async function isLocalExecutable(candidate: string): Promise<boolean> {
+  try {
+    const info = await stat(candidate);
+    if (!info.isFile()) return false;
+    if (process.platform !== "win32") {
+      await access(candidate, fsConstants.X_OK);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export interface ExecutableResolutionOptions {
   probeTimeoutMs?: number;
   env?: ProcessEnvRecord;
+  /** When false, resolves using the same candidate rules (including Windows WinGet fallback) without spawning `--version`. */
+  probe?: boolean;
 }
 
 export async function findExecutable(
   name: string,
   options: number | ExecutableResolutionOptions = PROBE_TIMEOUT_MS,
 ): Promise<string | null> {
-  const { probeTimeoutMs = PROBE_TIMEOUT_MS, env } =
-    typeof options === "number" ? { probeTimeoutMs: options } : options;
+  const {
+    probeTimeoutMs = PROBE_TIMEOUT_MS,
+    env,
+    probe = true,
+  } = typeof options === "number" ? { probeTimeoutMs: options } : options;
   const trimmed = name.trim();
   if (!trimmed) {
     return null;
   }
 
+  const checkCandidate = probe
+    ? (command: string, timeout: number) =>
+        probeExecutable(command, { probeTimeoutMs: timeout, env })
+    : (command: string) => isLocalExecutable(command);
+
   if (process.platform === "win32") {
     return windowsExecutableResolution.find(trimmed, {
-      enumeratePathCandidates: (command) => enumerateCandidates(command, env),
-      probeExecutable: (command, timeout) =>
-        probeExecutable(command, { probeTimeoutMs: timeout, env }),
+      enumeratePathCandidates: (command) => enumerateCandidates(command, env, probe),
+      probeExecutable: checkCandidate,
       exists: existsSync,
+      localAppData: env?.LOCALAPPDATA,
       probeTimeoutMs,
     });
   }
 
   if (hasPathSeparator(trimmed)) {
-    return (await probeExecutable(trimmed, { probeTimeoutMs, env })) ? trimmed : null;
+    return (await checkCandidate(trimmed, probeTimeoutMs)) ? trimmed : null;
   }
 
-  const candidates = await enumerateCandidates(trimmed, env);
+  const candidates = await enumerateCandidates(trimmed, env, probe);
   for (const candidate of candidates) {
-    if (await probeExecutable(candidate, { probeTimeoutMs, env })) {
+    if (await checkCandidate(candidate, probeTimeoutMs)) {
       return candidate;
     }
   }

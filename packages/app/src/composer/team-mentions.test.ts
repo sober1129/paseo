@@ -28,6 +28,13 @@ describe("inline team routing", () => {
       preamble: "Intro",
     });
   });
+  it("preserves quoted mentions as text when a teammate is addressed", () => {
+    const quote = "> Asked @mac-grok for feedback";
+    expect(parseTeamMentions(quote, members).memberIds).toEqual([]);
+    expect(parseTeamMentions("@devbox-claude Review\n" + quote, members).prompts).toEqual({
+      linux: "Review\n" + quote,
+    });
+  });
   it("does not route partial aliases, email addresses or file paths", () => {
     expect(parseTeamMentions("a@mac-grok @mac @mac-grok/readme.md", members).memberIds).toEqual([]);
   });

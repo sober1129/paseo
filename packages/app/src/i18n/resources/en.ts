@@ -1,4 +1,15 @@
 export const en = {
+  conversationQuota: {
+    loading: "Loading usage…",
+    unavailable: "Usage unavailable",
+    details: "Usage details",
+    used: "{{percent}} used",
+    reset: "Resets in {{minutes}} min",
+    resetting: "Awaiting reset update",
+    updated: "Updated {{minutes}} min ago",
+    stale: "May be outdated",
+    full: "Limit reached",
+  },
   schedules: {
     loadFailed: "Unable to load schedules",
     newSchedule: "New schedule",
@@ -695,7 +706,7 @@ export const en = {
       off: "Off",
     },
     mode: {
-      codexLabels: {
+      labels: {
         auto: "Default permissions",
         "auto-review": "Auto-review",
         "full-access": "Full access",
@@ -873,6 +884,15 @@ export const en = {
         started: "Started",
         completed: "Completed",
       },
+    },
+    quoteSelection: "Quote",
+    forward: {
+      notePlaceholder: "Add a note (optional)",
+      noteHeading: "Additional note",
+      tooLong: "The message and note together must fit within 40,000 characters.",
+      title: "Forward to teammate",
+      sent: "Forwarded to @{{alias}}",
+      invalid: "Choose a text message between 1 and 40,000 characters.",
     },
     turnFooter: {
       workedFor: "Worked for {{duration}}",
@@ -2279,6 +2299,10 @@ export const en = {
     },
   },
   modelSelector: {
+    favorites: "Favorite models",
+    favoriteModel: "Favorite {{model}}",
+    unfavoriteModel: "Remove {{model}} from favorites",
+    favoritesFull: "Remove one to add another",
     detailsFor: "Details for {{model}}",
     title: "Select provider",
     selectModel: "Select model",
@@ -2860,7 +2884,7 @@ export const en = {
     metadataGeneration: {
       title: "Metadata generation",
       description:
-        "Choose the model Paseo uses for workspace titles, branch names, commit messages, and pull request drafts",
+        "Choose the model and instructions Paseo uses for workspace titles, branch names, commit messages, and pull request drafts",
       selection: "Model selection",
       automatic: "Automatic",
       preferred: "Manual",
@@ -2868,6 +2892,10 @@ export const en = {
       preferredHint: "Choose the model Paseo uses",
       model: "Model",
       fallbackHint: "If it is unavailable, Paseo falls back to another available model",
+      instructions: "Instructions",
+      instructionsHint: "Applied to all generated metadata on this host",
+      instructionsPlaceholder:
+        "Example: Write in Simplified Chinese. Keep phrasing consistent across titles and commits. Do not use em dashes.",
       docs: "Docs",
       saveError: "Unable to update metadata generation",
     },

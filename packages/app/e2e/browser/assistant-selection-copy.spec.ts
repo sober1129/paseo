@@ -1,5 +1,6 @@
 import type { BrowserContext, Locator } from "@playwright/test";
 import { expect, test, type Page } from "../support/fixtures";
+import { composerLocator } from "../support/helpers/composer";
 import { openAgentRoute, seedMockAgentWorkspace } from "../support/helpers/mock-agent";
 
 const CROSS_STRUCTURE_MARKDOWN = [
@@ -740,6 +741,45 @@ test("copying a selection across an assistant image keeps its Markdown source an
     await copySelection(page);
 
     expect((await readRichClipboard(page)).plainText).toBe("After the");
+  } finally {
+    await agent.cleanup();
+  }
+});
+
+test("quotes a highlighted passage into the current draft and resumes typing", async ({ page }) => {
+  const agent = await seedMockAgentWorkspace({
+    repoPrefix: "quote-selection-",
+    title: "Quote a passage",
+    initialPrompt: "Explain the review plan.",
+    featureValues: { mockAssistantResponse: "Keep these words, then review the plan." },
+  });
+  try {
+    await agent.client.waitForAgentUpsert(
+      agent.agentId,
+      (snapshot) => snapshot.status === "idle",
+      30_000,
+    );
+    await openAgentRoute(page, agent);
+    const input = composerLocator(page);
+    await input.fill("Existing draft");
+    await expect(page.getByTestId("assistant-message").first()).toBeVisible();
+    await selectAssistantTextRange(page, "these", "words");
+    const quote = page.getByRole("button", { name: "Quote", exact: true });
+    await quote.click();
+    await expect(input).toHaveValue("Existing draft\n\n> these words\n\n");
+    await expect(input).toBeFocused();
+    await page.keyboard.type("My question");
+    await expect(input).toHaveValue("Existing draft\n\n> these words\n\nMy question");
+    await expect(quote).toHaveCount(0);
+    const prompt = page
+      .locator('[data-message-text="true"]')
+      .filter({ hasText: "Explain the review plan." })
+      .first();
+    await prompt.evaluate((element) => window.getSelection()?.selectAllChildren(element));
+    await quote.click();
+    await expect(input).toHaveValue(
+      "Existing draft\n\n> these words\n\nMy question\n\n> Explain the review plan.\n\n",
+    );
   } finally {
     await agent.cleanup();
   }

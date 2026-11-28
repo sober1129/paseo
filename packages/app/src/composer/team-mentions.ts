@@ -9,7 +9,9 @@ export function teamMentionCandidates<T extends { id: string; removing?: boolean
 /** Only exact roster aliases delimit tasks; file mentions and emails remain task text. */
 export function parseTeamMentions(text: string, members: readonly { id: string; alias: string }[]) {
   const aliases = new Map(members.map((member) => [member.alias.toLowerCase(), member.id]));
-  const mentions = [...text.matchAll(/(?:^|\s)@([A-Za-z0-9_\-\u4e00-\u9fff]+)(?=\s|$)/g)]
+  // Keep offsets into the original draft while ignoring mentions inside quoted messages.
+  const routingText = text.replace(/^[ \t]*>[^\n]*/gm, (line) => " ".repeat(line.length));
+  const mentions = [...routingText.matchAll(/(?:^|\s)@([A-Za-z0-9_\-\u4e00-\u9fff]+)(?=\s|$)/g)]
     .map((match) => ({
       id: aliases.get(match[1]!.toLowerCase()),
       start: match.index!,
