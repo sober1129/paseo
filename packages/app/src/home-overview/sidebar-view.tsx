@@ -5,9 +5,10 @@ import { Button } from "@/components/ui/button";
 import { AdaptiveRenameModal } from "@/components/rename-modal";
 import { useHostRuntimeClient } from "@/runtime/host-runtime";
 import { isNative, isWeb } from "@/constants/platform";
-import { Pencil, X } from "lucide-react-native";
+import { Mail, MailOpen, Pencil, X } from "lucide-react-native";
 import { SessionHoverCard } from "@/components/session-hover-card";
 import { useDismissedSessions } from "./sidebar-dismissed";
+import { useUnreadSessions } from "./sidebar-unread";
 import { ResizeHandle } from "@/components/resize-handle";
 import { resolveActiveSessionHeight, useActiveSessionHeight } from "./sidebar-height";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -78,8 +79,8 @@ export function ActiveSessionSidebarView({
     ],
     [compact, sectionHeight],
   );
-  const [signalFilter, setSignalFilter] = useState<HomeSession["state"] | null>(null);
-  const toggleSignal = useStableEvent((state: HomeSession["state"]) => {
+  const [signalFilter, setSignalFilter] = useState<DisplayStatus | null>(null);
+  const toggleSignal = useStableEvent((state: DisplayStatus) => {
     setSignalFilter((current) =>
       current !== null && signalGroup(current) === signalGroup(state) ? null : state,
     );
@@ -87,6 +88,7 @@ export function ActiveSessionSidebarView({
   const clearSignal = useStableEvent(() => setSignalFilter(null));
   const [day, setDay] = useState(() => new Date().toDateString());
   const dismissals = useDismissedSessions();
+  const unreadKeys = useUnreadSessions((state) => state.unread);
   const dismissSession = useStableEvent((key: string) => dismissals.dismiss(day, key));
   useEffect(() => {
     const now = new Date();
@@ -115,8 +117,10 @@ export function ActiveSessionSidebarView({
         tab === "favorites"
           ? favoriteKeys.has(sessionKey(row))
           : !(dismissals.day === day && dismissals.hidden.includes(sessionKey(row)));
+      const displayState = resolveDisplayState(row, unreadKeys.includes(sessionKey(row)));
       return (
-        included && (signalFilter === null || signalGroup(row.state) === signalGroup(signalFilter))
+        included &&
+        (signalFilter === null || signalGroup(displayState) === signalGroup(signalFilter))
       );
     });
     return tab === "recent"
@@ -124,7 +128,7 @@ export function ActiveSessionSidebarView({
       : filtered.sort(
           (a, b) => b.agent.lastActivityAt.getTime() - a.agent.lastActivityAt.getTime(),
         );
-  }, [signalFilter, dismissals, day, tab, sessions, favoriteKeys]);
+  }, [signalFilter, dismissals, day, tab, sessions, favoriteKeys, unreadKeys]);
   const empty = useMemo(() => {
     let message = t(tab === "favorites" ? "homeOverview.favoritesEmpty" : "homeOverview.empty");
     if (tab === "favorites" && missingFavorites.length) return null;
@@ -321,6 +325,127 @@ function UnavailableFavorite({ entry }: { entry: Favorite }) {
   );
 }
 
+type DisplayStatus = HomeSession["state"] | "unread";
+
+function resolveDisplayState(item: HomeSession, manuallyUnread: boolean): DisplayStatus {
+  if (manuallyUnread && (item.state === "idle" || item.state === "unknown")) {
+    return "unread";
+  }
+  return item.state;
+}
+
+function hasAttentionUnread(item: HomeSession): boolean {
+  return (
+    item.state === "finished" || item.state === "attention" || Boolean(item.agent.requiresAttention)
+  );
+}
+
+function ActiveSessionActions({
+  item,
+  favoriteMode,
+  compact,
+  showActions,
+  canRename,
+  isUnread,
+  onToggleUnread,
+  onOpenRename,
+  onDismiss,
+  onFocus,
+  onBlur,
+}: {
+  item: HomeSession;
+  favoriteMode: boolean;
+  compact: boolean;
+  showActions: boolean;
+  canRename: boolean;
+  isUnread: boolean;
+  onToggleUnread: () => void;
+  onOpenRename: () => void;
+  onDismiss: () => void;
+  onFocus: () => void;
+  onBlur: () => void;
+}) {
+  const { t } = useTranslation();
+  const unreadLabel = t(isUnread ? "homeOverview.markRead" : "homeOverview.markUnread");
+  return (
+    <View
+      style={[
+        styles.removeSlot,
+        compact && styles.compactRemoveSlot,
+        !showActions && styles.hiddenActions,
+      ]}
+      pointerEvents={showActions ? "auto" : "none"}
+    >
+      <Tooltip delayDuration={200}>
+        <TooltipTrigger asChild>
+          <Button
+            size="xs"
+            variant="ghost"
+            leftIcon={isUnread ? MailOpen : Mail}
+            accessibilityLabel={unreadLabel}
+            testID={`sidebar-active-unread-${item.agent.serverId}-${item.agent.id}`}
+            onPress={onToggleUnread}
+            onFocus={onFocus}
+            onBlur={onBlur}
+            disabled={!showActions}
+          />
+        </TooltipTrigger>
+        <TooltipContent side="top">
+          <Text>{unreadLabel}</Text>
+        </TooltipContent>
+      </Tooltip>
+      {canRename ? (
+        <Tooltip delayDuration={200}>
+          <TooltipTrigger asChild>
+            <Button
+              size="xs"
+              variant="ghost"
+              leftIcon={Pencil}
+              accessibilityLabel={t("workspace.tabs.menu.rename")}
+              testID={`sidebar-active-rename-${item.agent.serverId}-${item.agent.id}`}
+              onPress={onOpenRename}
+              onFocus={onFocus}
+              onBlur={onBlur}
+              disabled={!showActions}
+            />
+          </TooltipTrigger>
+          <TooltipContent side="top">
+            <Text>{t("workspace.tabs.menu.rename")}</Text>
+          </TooltipContent>
+        </Tooltip>
+      ) : null}
+      {favoriteMode ? (
+        <FavoriteButton
+          serverId={item.agent.serverId}
+          agentId={item.agent.id}
+          title={item.agent.title || item.agent.provider}
+          hostLabel={item.agent.serverLabel}
+        />
+      ) : (
+        <Tooltip delayDuration={200}>
+          <TooltipTrigger asChild>
+            <Button
+              size="xs"
+              variant="ghost"
+              leftIcon={X}
+              accessibilityLabel={t("homeOverview.removeRecent", {
+                name: item.agent.title || item.agent.provider,
+              })}
+              onPress={onDismiss}
+              onFocus={onFocus}
+              onBlur={onBlur}
+              disabled={!showActions}
+            />
+          </TooltipTrigger>
+          <TooltipContent side="right">
+            <Text>{t("homeOverview.removeRecentHint")}</Text>
+          </TooltipContent>
+        </Tooltip>
+      )}
+    </View>
+  );
+}
+
 const sessionKey = (row: HomeSession) => JSON.stringify([row.agent.serverId, row.agent.id]);
 const rowStyle = ({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) => [
   styles.row,
@@ -341,11 +466,12 @@ function ActiveSessionRow({
   favoriteMode: boolean;
   dismissSession(key: string): void;
   compact: boolean;
-  signalFilter: HomeSession["state"] | null;
-  toggleSignal(state: HomeSession["state"]): void;
+  signalFilter: DisplayStatus | null;
+  toggleSignal(state: DisplayStatus): void;
   openSession(serverId: string, agentId: string): void;
 }) {
   const { t } = useTranslation();
+  const key = sessionKey(item);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const enter = useStableEvent(() => setHovered(true));
@@ -353,9 +479,14 @@ function ActiveSessionRow({
   const focus = useStableEvent(() => setFocused(true));
   const blur = useStableEvent(() => setFocused(false));
   const showActions = hovered || focused || compact || isNative;
-  const dismiss = useStableEvent(() => dismissSession(sessionKey(item)));
-  const filterSignal = useStableEvent(() => toggleSignal(item.state));
-  const selected = signalFilter !== null && signalGroup(signalFilter) === signalGroup(item.state);
+  const manuallyUnread = useUnreadSessions((state) => state.unread.includes(key));
+  const attentionUnread = hasAttentionUnread(item);
+  const isUnread = manuallyUnread || attentionUnread;
+  const displayState = resolveDisplayState(item, manuallyUnread);
+  const dismiss = useStableEvent(() => dismissSession(key));
+  const filterSignal = useStableEvent(() => toggleSignal(displayState));
+  const selected =
+    signalFilter !== null && signalGroup(signalFilter) === signalGroup(displayState);
   const signalAccessibilityState = useMemo(() => ({ selected }), [selected]);
   const sessionAccessibilityState = useMemo(
     () => ({ selected: sessionSelected }),
@@ -363,6 +494,16 @@ function ActiveSessionRow({
   );
   const titleStyle = useSessionTitleStyle(item.agent.serverId, item.agent.id);
   const client = useHostRuntimeClient(item.agent.serverId);
+  const toggleUnread = useStableEvent(() => {
+    if (isUnread) {
+      useUnreadSessions.getState().markRead(key);
+      if (client && attentionUnread) {
+        client.clearAgentAttention(item.agent.id).catch(() => {});
+      }
+      return;
+    }
+    useUnreadSessions.getState().markUnread(key);
+  });
   const [editing, setEditing] = useState(false);
   const openRename = useStableEvent(() => setEditing(true));
   const closeRename = useStableEvent(() => setEditing(false));
@@ -395,10 +536,12 @@ function ActiveSessionRow({
         cwd={item.agent.cwd}
         lastActivityAt={item.agent.lastActivityAt}
         onRename={client ? openRename : undefined}
+        isUnread={isUnread}
+        onToggleUnread={toggleUnread}
       >
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`${item.agent.serverLabel} · ${item.agent.title || item.agent.provider} · ${t(`homeOverview.state.${item.state}`)}`}
+          accessibilityLabel={`${item.agent.serverLabel} · ${item.agent.title || item.agent.provider} · ${t(`homeOverview.state.${displayState}`)}`}
           testID={`sidebar-active-session-${item.agent.serverId}-${item.agent.id}`}
           accessibilityState={sessionAccessibilityState}
           onPress={open}
@@ -407,10 +550,14 @@ function ActiveSessionRow({
           style={pressableStyle}
         >
           <View style={styles.line}>
+            <View
+              style={[styles.statusDot, statusDotStyle(displayState)]}
+              testID="sidebar-active-status-dot"
+            />
             <Text
               numberOfLines={1}
               ellipsizeMode="tail"
-              style={[styles.title, titleStyle]}
+              style={[styles.title, titleStyle ?? titleStatusStyle(displayState)]}
               testID="sidebar-active-title"
             >
               {item.agent.title || item.agent.provider}
@@ -426,82 +573,38 @@ function ActiveSessionRow({
           </View>
         </Pressable>
       </SessionHoverCard>
-      <View
-        style={[
-          styles.removeSlot,
-          compact && styles.compactRemoveSlot,
-          !showActions && styles.hiddenActions,
-        ]}
-        pointerEvents={showActions ? "auto" : "none"}
-      >
-        {client ? (
-          <Tooltip delayDuration={200}>
-            <TooltipTrigger asChild>
-              <Button
-                size="xs"
-                variant="ghost"
-                leftIcon={Pencil}
-                accessibilityLabel={t("workspace.tabs.menu.rename")}
-                testID={`sidebar-active-rename-${item.agent.serverId}-${item.agent.id}`}
-                onPress={openRename}
-                onFocus={focus}
-                onBlur={blur}
-                disabled={!showActions}
-              />
-            </TooltipTrigger>
-            <TooltipContent side="top">
-              <Text>{t("workspace.tabs.menu.rename")}</Text>
-            </TooltipContent>
-          </Tooltip>
-        ) : null}
-        {favoriteMode ? (
-          <FavoriteButton
-            serverId={item.agent.serverId}
-            agentId={item.agent.id}
-            title={item.agent.title || item.agent.provider}
-            hostLabel={item.agent.serverLabel}
-          />
-        ) : (
-          <Tooltip delayDuration={200}>
-            <TooltipTrigger asChild>
-              <Button
-                size="xs"
-                variant="ghost"
-                leftIcon={X}
-                accessibilityLabel={t("homeOverview.removeRecent", {
-                  name: item.agent.title || item.agent.provider,
-                })}
-                onPress={dismiss}
-                onFocus={focus}
-                onBlur={blur}
-                disabled={!showActions}
-              />
-            </TooltipTrigger>
-            <TooltipContent side="right">
-              <Text>{t("homeOverview.removeRecentHint")}</Text>
-            </TooltipContent>
-          </Tooltip>
-        )}
-      </View>
+      <ActiveSessionActions
+        item={item}
+        favoriteMode={favoriteMode}
+        compact={compact}
+        showActions={showActions}
+        canRename={Boolean(client)}
+        isUnread={isUnread}
+        onToggleUnread={toggleUnread}
+        onOpenRename={openRename}
+        onDismiss={dismiss}
+        onFocus={focus}
+        onBlur={blur}
+      />
       <Tooltip delayDuration={200}>
         <TooltipTrigger asChild>
           <Pressable
             testID={`sidebar-signal-${item.agent.serverId}-${item.agent.id}`}
             accessibilityRole="button"
             accessibilityLabel={t("homeOverview.filterSignal", {
-              state: t(`homeOverview.state.${item.state}`),
+              state: t(`homeOverview.state.${displayState}`),
             })}
             accessibilityState={signalAccessibilityState}
             onPress={filterSignal}
             style={[styles.signalSlot, compact && styles.compactSignalSlot]}
           >
-            <Text numberOfLines={1} style={[styles.signal, signalStyle(item.state)]}>
-              {t(`homeOverview.signal.${signalGroup(item.state)}`)}
+            <Text numberOfLines={1} style={[styles.signal, signalStyle(displayState)]}>
+              {t(`homeOverview.signal.${signalGroup(displayState)}`)}
             </Text>
           </Pressable>
         </TooltipTrigger>
         <TooltipContent side="right">
-          <Text>{t(`homeOverview.state.${item.state}`)}</Text>
+          <Text>{t(`homeOverview.state.${displayState}`)}</Text>
         </TooltipContent>
       </Tooltip>
       <AdaptiveRenameModal
@@ -516,13 +619,14 @@ function ActiveSessionRow({
     </View>
   );
 }
-function signalGroup(state: HomeSession["state"]) {
+function signalGroup(state: DisplayStatus) {
   if (state === "running" || state === "starting") return "running";
   if (state === "waiting" || state === "attention") return "waiting";
+  if (state === "unread") return "unread";
   if (state === "finished" || state === "failed") return state;
   return "idle";
 }
-function signalStyle(state: HomeSession["state"]) {
+function signalStyle(state: DisplayStatus) {
   switch (state) {
     case "finished":
       return styles.signalSuccess;
@@ -533,9 +637,44 @@ function signalStyle(state: HomeSession["state"]) {
       return styles.signalDanger;
     case "waiting":
     case "attention":
+    case "unread":
       return styles.signalWarning;
     default:
       return styles.signalUnknown;
+  }
+}
+function statusDotStyle(state: DisplayStatus) {
+  switch (state) {
+    case "finished":
+      return styles.dotSuccess;
+    case "running":
+    case "starting":
+      return styles.dotRunning;
+    case "failed":
+      return styles.dotDanger;
+    case "waiting":
+    case "attention":
+    case "unread":
+      return styles.dotWarning;
+    default:
+      return styles.dotIdle;
+  }
+}
+function titleStatusStyle(state: DisplayStatus) {
+  switch (state) {
+    case "finished":
+      return styles.signalSuccess;
+    case "running":
+    case "starting":
+      return styles.signalRunning;
+    case "failed":
+      return styles.signalDanger;
+    case "waiting":
+    case "attention":
+    case "unread":
+      return styles.signalWarning;
+    default:
+      return undefined;
   }
 }
 const styles = StyleSheet.create((theme) => ({
@@ -565,8 +704,8 @@ const styles = StyleSheet.create((theme) => ({
   },
   resizeBoundary: { position: "absolute", left: 0, right: 0, bottom: 0, zIndex: 10 },
   compactSection: { maxHeight: "40%" },
-  compactRow: { minHeight: 48, paddingRight: 124 },
-  rowWithActions: { paddingRight: 102 },
+  compactRow: { minHeight: 48, paddingRight: 152 },
+  rowWithActions: { paddingRight: 132 },
   heading: {
     flexDirection: "row",
     alignItems: "center",
@@ -636,6 +775,17 @@ const styles = StyleSheet.create((theme) => ({
   signalDanger: { color: theme.colors.statusDotDanger },
   signalWarning: { color: theme.colors.statusDotWarning },
   signalUnknown: { color: theme.colors.foregroundExtraMuted },
+  statusDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    flexShrink: 0,
+  },
+  dotSuccess: { backgroundColor: theme.colors.statusDotSuccess },
+  dotRunning: { backgroundColor: theme.colors.statusDotRunning },
+  dotDanger: { backgroundColor: theme.colors.statusDotDanger },
+  dotWarning: { backgroundColor: theme.colors.statusDotWarning },
+  dotIdle: { backgroundColor: theme.colors.foregroundExtraMuted, opacity: 0.45 },
   title: {
     fontSize: theme.fontSize.base,
     color: theme.colors.foreground,

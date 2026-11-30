@@ -16,6 +16,10 @@ export function SharedHostSettingsBootstrap() {
   const loaded = useHostRegistryLoaded();
   const state = useSharedHostSettingsState();
   useEffect(() => {
+    if (!loaded) return;
+    void useSessionColors.getState().refresh();
+  }, [loaded]);
+  useEffect(() => {
     if (!isWeb || !loaded || state.status !== "connected") return;
     const refresh = () => {
       if (document.visibilityState === "visible") {

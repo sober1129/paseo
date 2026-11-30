@@ -107,7 +107,17 @@ describe("shouldClearAgentAttention", () => {
     ).toBe(false);
   });
 
-  it("returns true for explicit follow-up entrypoints after deferred focus clear", () => {
+  it("preserves finished attention on passive focus/blur and clears on prompt send", () => {
+    expect(
+      shouldClearAgentAttention({
+        agentId: "agent-1",
+        isConnected: true,
+        requiresAttention: true,
+        attentionReason: "finished",
+        trigger: "focus-entry",
+      }),
+    ).toBe(false);
+
     expect(
       shouldClearAgentAttention({
         agentId: "agent-1",
@@ -117,7 +127,7 @@ describe("shouldClearAgentAttention", () => {
         trigger: "input-focus",
         hasDeferredFocusEntryClear: true,
       }),
-    ).toBe(true);
+    ).toBe(false);
 
     expect(
       shouldClearAgentAttention({
@@ -139,7 +149,7 @@ describe("shouldClearAgentAttention", () => {
         trigger: "agent-blur",
         hasDeferredFocusEntryClear: true,
       }),
-    ).toBe(true);
+    ).toBe(false);
   });
 });
 

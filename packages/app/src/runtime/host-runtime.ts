@@ -1,4 +1,8 @@
-import type { SessionColorMutation, SessionColorsDocument } from "@/hosts/shared-session-colors";
+import {
+  SessionColorsDocumentSchema,
+  type SessionColorMutation,
+  type SessionColorsDocument,
+} from "@/hosts/shared-session-colors";
 import type { FavoriteMutation, FavoritesDocument } from "@/hosts/shared-favorites";
 import { useSyncExternalStore, useMemo } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -1419,6 +1423,7 @@ export class HostRuntimeController {
 
 const REGISTRY_STORAGE_KEY = "@paseo:daemon-registry";
 const SHARED_SETTINGS_TOKEN_KEY = "@paseo:shared-host-settings-token";
+const LOCAL_SESSION_COLORS_KEY = "@paseo:local-session-colors";
 const LOCALHOST_FALLBACK_ENDPOINT = "localhost:6767";
 const DEFAULT_LOCALHOST_BOOTSTRAP_TIMEOUT_MS = 2500;
 const E2E_STORAGE_KEY = "@paseo:e2e";
@@ -1674,9 +1679,38 @@ export class HostRuntimeStore {
   }
 
   async requestSessionColors(input?: SessionColorMutation): Promise<SessionColorsDocument> {
-    if (!this.sharedSettingsClient?.sessionColors || !this.sharedSettingsToken)
-      throw new Error("请先在主机概览中连接跨设备共享配置，再设置会话颜色。");
+    if (!this.sharedSettingsClient?.sessionColors || !this.sharedSettingsToken) {
+      return this.requestLocalSessionColors(input);
+    }
     return this.sharedSettingsClient.sessionColors(this.sharedSettingsToken, input);
+  }
+
+  private async requestLocalSessionColors(
+    input?: SessionColorMutation,
+  ): Promise<SessionColorsDocument> {
+    let current: SessionColorsDocument = { revision: 0, entries: [] };
+    try {
+      const raw = await this.storage.getItem(LOCAL_SESSION_COLORS_KEY);
+      if (raw) {
+        const parsed = SessionColorsDocumentSchema.safeParse(JSON.parse(raw));
+        if (parsed.success) current = parsed.data;
+      }
+    } catch {
+      // Ignore malformed local cache and start fresh.
+    }
+    if (!input) return current;
+    const entries = current.entries.filter(
+      (entry) => !(entry.serverId === input.serverId && entry.agentId === input.agentId),
+    );
+    if (input.color !== null) {
+      entries.push({ serverId: input.serverId, agentId: input.agentId, color: input.color });
+    }
+    const next: SessionColorsDocument = {
+      revision: current.revision + 1,
+      entries,
+    };
+    await this.storage.setItem(LOCAL_SESSION_COLORS_KEY, JSON.stringify(next));
+    return next;
   }
 
   async requestSharedFavorites(input?: FavoriteMutation): Promise<FavoritesDocument> {

@@ -4,16 +4,22 @@ import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { ActiveSessionSidebarView } from "./sidebar-view";
+import { useUnreadSessions } from "./sidebar-unread";
 import type { AdaptiveRenameModalProps } from "@/components/rename-modal";
 import type { HomeSession } from "./model";
 
 const mocks = vi.hoisted(() => ({
   updateAgent: vi.fn(),
+  clearAgentAttention: vi.fn().mockResolvedValue(undefined),
   modal: null as AdaptiveRenameModalProps | null,
   hoverCardOnRename: undefined as (() => void) | undefined,
+  hoverCardOnToggleUnread: undefined as (() => void) | undefined,
 }));
 vi.mock("@/runtime/host-runtime", () => ({
-  useHostRuntimeClient: () => ({ updateAgent: mocks.updateAgent }),
+  useHostRuntimeClient: () => ({
+    updateAgent: mocks.updateAgent,
+    clearAgentAttention: mocks.clearAgentAttention,
+  }),
 }));
 vi.mock("@/components/rename-modal", () => ({
   AdaptiveRenameModal: (props: AdaptiveRenameModalProps) => {
@@ -25,11 +31,14 @@ vi.mock("@/components/session-hover-card", () => ({
   SessionHoverCard: ({
     children,
     onRename,
+    onToggleUnread,
   }: {
     children: React.ReactNode;
     onRename?: () => void;
+    onToggleUnread?: () => void;
   }) => {
     mocks.hoverCardOnRename = onRename;
+    mocks.hoverCardOnToggleUnread = onToggleUnread;
     return children;
   },
 }));
@@ -141,6 +150,22 @@ it("opens rename on double click in both recent and favorites and saves to the c
     expect(mocks.modal?.visible).toBe(true);
     act(() => mocks.modal!.onClose());
     expect(mocks.modal?.visible).toBe(false);
+    // Mark idle session unread and then read again
+    useUnreadSessions.setState({ unread: [] });
+    const unreadButton = () =>
+      container.querySelector('[data-testid="sidebar-active-unread-host-190-agent-1"]')!;
+    act(() =>
+      unreadButton().dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })),
+    );
+    expect(useUnreadSessions.getState().unread).toEqual([JSON.stringify(["host-190", "agent-1"])]);
+    expect(
+      container.querySelector('[data-testid="sidebar-signal-host-190-agent-1"]')?.textContent,
+    ).toBe("homeOverview.signal.unread");
+    act(() => mocks.hoverCardOnToggleUnread?.());
+    expect(useUnreadSessions.getState().unread).toEqual([]);
+    expect(
+      container.querySelector('[data-testid="sidebar-signal-host-190-agent-1"]')?.textContent,
+    ).toBe("homeOverview.signal.idle");
     act(() =>
       container
         .querySelector('[data-testid="sidebar-tab-favorites"]')!

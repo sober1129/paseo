@@ -301,6 +301,8 @@ export const zhCN: TranslationResources = {
 
     removeRecent: "从最近活跃移除 {{name}}",
     removeRecentHint: "今天暂时隐藏，保留会话",
+    markUnread: "标为未读",
+    markRead: "标为已读",
     clearSignalFilter: "清除状态筛选",
     filterSignal: "查看同类会话：{{state}}",
     signal: {
@@ -308,6 +310,7 @@ export const zhCN: TranslationResources = {
       running: "运行",
       waiting: "等待",
       failed: "失败",
+      unread: "未读",
       idle: "空闲",
     },
     statusTabs: {
@@ -345,6 +348,7 @@ export const zhCN: TranslationResources = {
       starting: "启动中",
       finished: "已完成",
       attention: "待查看",
+      unread: "未读",
       idle: "空闲",
       unknown: "状态未确认",
     },

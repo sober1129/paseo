@@ -1,7 +1,7 @@
 import { SessionColorDots, useSessionTitleStyle } from "@/home-overview/session-colors";
 import type { PropsWithChildren } from "react";
 import { Text, View } from "react-native";
-import { Folder, Globe, Pencil } from "lucide-react-native";
+import { Folder, Globe, Mail, MailOpen, Pencil } from "lucide-react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
 import { useSessionStore } from "@/stores/session-store";
@@ -18,6 +18,8 @@ interface SessionHoverCardProps {
   lastActivityAt?: Date;
   disabled?: boolean;
   onRename?: () => void;
+  isUnread?: boolean;
+  onToggleUnread?: () => void;
 }
 
 export function SessionHoverCard({
@@ -55,6 +57,8 @@ function SessionHoverDetails({
   cwd,
   lastActivityAt: activityOverride,
   onRename,
+  isUnread = false,
+  onToggleUnread,
 }: SessionHoverCardProps) {
   const { t, i18n } = useTranslation();
   const titleStyle = useSessionTitleStyle(serverId, agentId);
@@ -95,24 +99,63 @@ function SessionHoverDetails({
         <ThemedGlobe size={16} uniProps={cardIconColor} />
         <Text style={styles.cardText}>{hostLabel}</Text>
       </View>
-      {(agentId || onRename) && (
-        <View style={styles.cardFooter}>
-          {agentId ? <SessionColorDots serverId={serverId} agentId={agentId} /> : <View />}
-          {onRename ? (
-            <Button
-              size="xs"
-              variant="ghost"
-              leftIcon={Pencil}
-              onPress={onRename}
-              accessibilityLabel={t("workspace.tabs.menu.rename")}
-              testID="sidebar-session-hover-rename"
-            >
-              {t("workspace.tabs.menu.rename")}
-            </Button>
-          ) : null}
-        </View>
-      )}
+      <SessionHoverFooter
+        serverId={serverId}
+        agentId={agentId}
+        onRename={onRename}
+        isUnread={isUnread}
+        onToggleUnread={onToggleUnread}
+      />
     </>
+  );
+}
+
+function SessionHoverFooter({
+  serverId,
+  agentId,
+  onRename,
+  isUnread,
+  onToggleUnread,
+}: {
+  serverId: string;
+  agentId?: string;
+  onRename?: () => void;
+  isUnread: boolean;
+  onToggleUnread?: () => void;
+}) {
+  const { t } = useTranslation();
+  if (!agentId && !onRename && !onToggleUnread) return null;
+  const unreadLabel = t(isUnread ? "homeOverview.markRead" : "homeOverview.markUnread");
+  return (
+    <View style={styles.cardFooter}>
+      {agentId ? <SessionColorDots serverId={serverId} agentId={agentId} /> : <View />}
+      <View style={styles.cardActions}>
+        {onToggleUnread ? (
+          <Button
+            size="xs"
+            variant="ghost"
+            leftIcon={isUnread ? MailOpen : Mail}
+            onPress={onToggleUnread}
+            accessibilityLabel={unreadLabel}
+            testID="sidebar-session-hover-unread"
+          >
+            {unreadLabel}
+          </Button>
+        ) : null}
+        {onRename ? (
+          <Button
+            size="xs"
+            variant="ghost"
+            leftIcon={Pencil}
+            onPress={onRename}
+            accessibilityLabel={t("workspace.tabs.menu.rename")}
+            testID="sidebar-session-hover-rename"
+          >
+            {t("workspace.tabs.menu.rename")}
+          </Button>
+        ) : null}
+      </View>
+    </View>
   );
 }
 
@@ -143,5 +186,10 @@ const styles = StyleSheet.create((theme) => ({
     alignItems: "center",
     justifyContent: "space-between",
     gap: theme.spacing[2],
+  },
+  cardActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: theme.spacing[1],
   },
 }));

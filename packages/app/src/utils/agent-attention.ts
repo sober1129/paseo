@@ -74,6 +74,16 @@ export function shouldClearAgentAttention(input: ShouldClearAgentAttentionInput)
   if (input.attentionReason === "permission") {
     return false;
   }
+  // Keep "finished" sessions marked until the user sends a follow-up prompt or
+  // explicitly marks them read, instead of clearing them on passive focus/blur.
+  if (
+    input.attentionReason === "finished" &&
+    (input.trigger === "focus-entry" ||
+      input.trigger === "input-focus" ||
+      input.trigger === "agent-blur")
+  ) {
+    return false;
+  }
   if (input.trigger === "focus-entry" && input.hasDeferredFocusEntryClear === true) {
     return false;
   }

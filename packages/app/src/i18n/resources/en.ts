@@ -302,6 +302,8 @@ export const en = {
 
     removeRecent: "Remove {{name}} from recent activity",
     removeRecentHint: "Hide for today; keep the conversation",
+    markUnread: "Mark unread",
+    markRead: "Mark read",
     clearSignalFilter: "Clear status filter",
     filterSignal: "Show sessions with status: {{state}}",
     signal: {
@@ -309,6 +311,7 @@ export const en = {
       running: "Running",
       waiting: "Waiting",
       failed: "Failed",
+      unread: "Unread",
       idle: "Idle",
     },
     statusTabs: {
@@ -346,6 +349,7 @@ export const en = {
       starting: "Starting",
       finished: "Finished",
       attention: "Needs review",
+      unread: "Unread",
       idle: "Idle",
       unknown: "Status unconfirmed",
     },

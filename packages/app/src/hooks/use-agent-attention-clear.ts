@@ -7,6 +7,7 @@ import {
 } from "@/utils/agent-attention";
 import { getIsAppActivelyVisible } from "@/utils/app-visibility";
 import { isWeb } from "@/constants/platform";
+import { useUnreadSessions } from "@/home-overview/sidebar-unread";
 
 type AttentionReason = "finished" | "error" | "permission" | null | undefined;
 
@@ -126,8 +127,12 @@ export function useAgentAttentionClear({
       clearAttention("input-focus");
     }, [clearAttention]),
     clearOnPromptSend: useCallback(() => {
+      const resolvedAgentId = agentId?.trim();
+      if (resolvedAgentId) {
+        useUnreadSessions.getState().clearByAgentId(resolvedAgentId);
+      }
       clearAttention("prompt-send");
-    }, [clearAttention]),
+    }, [agentId, clearAttention]),
     clearOnAgentBlur: useCallback(() => {
       clearAttention("agent-blur");
     }, [clearAttention]),
