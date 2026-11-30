@@ -6,7 +6,7 @@ import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AgentGoalControl } from "./goal-control";
 import { AgentControlTrigger } from "./control";
-import { PermissionFeatureControl } from "./desktop-control-slot";
+import { DesktopControlSlot, PermissionFeatureControl } from "./desktop-control-slot";
 
 const goalMocks = vi.hoisted(() => ({
   commands: [{ name: "goal", kind: "command" }],
@@ -216,5 +216,22 @@ describe("AgentGoalControl", () => {
     fireEvent.click(submit);
     await waitFor(() => expect(view.queryByRole("dialog")).toBeNull());
     expect(goalMocks.sendMessage).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("DesktopControlSlot", () => {
+  it("lets the model slot use available width instead of a fixed narrow pixel cap", () => {
+    const view = render(
+      <>
+        <DesktopControlSlot role="model">
+          <span>Gemini 4 Neon (High)</span>
+        </DesktopControlSlot>
+        <DesktopControlSlot role="thinking">
+          <span>High</span>
+        </DesktopControlSlot>
+      </>,
+    );
+    expect(view.getByTestId("composer-slot-model").style.maxWidth).toBe("100%");
+    expect(view.getByTestId("composer-slot-thinking").style.maxWidth).toBe("100px");
   });
 });

@@ -315,7 +315,7 @@ export function CompactModelSheet({
           </ComposerToolbarGlyph>
         ) : null}
         <View style={styles.triggerLabels}>
-          <Text style={styles.triggerText} numberOfLines={1}>
+          <Text style={styles.triggerText} numberOfLines={1} ellipsizeMode="tail">
             {shortModelLabel(currentModelLabel)}
           </Text>
           {thinkingLabel ? (
@@ -420,6 +420,7 @@ const styles = StyleSheet.create((theme) => ({
   trigger: {
     height: 28,
     minWidth: 0,
+    maxWidth: "100%",
     flexShrink: 1,
     flexDirection: "row",
     alignItems: "center",

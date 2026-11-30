@@ -364,6 +364,7 @@ const styles = StyleSheet.create((theme) => ({
   trigger: {
     height: 28,
     minWidth: 0,
+    maxWidth: "100%",
     flexShrink: 1,
     flexDirection: "row",
     alignItems: "center",
