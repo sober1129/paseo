@@ -269,7 +269,8 @@ function RecentSessionsList({
         {section.key === day
           ? t("agentList.dateSections.today")
           : section.date.toLocaleDateString(i18n.language, {
-              year: section.date.getFullYear() === new Date(day).getFullYear() ? undefined : "numeric",
+              year:
+                section.date.getFullYear() === new Date(day).getFullYear() ? undefined : "numeric",
               month: "long",
               day: "numeric",
             })}
@@ -508,11 +509,14 @@ function ActiveSessionRow({
     const saved = useFavorites
       .getState()
       .document.entries.find((entry) => favoriteKey(entry) === target);
-    if (saved) void useFavorites.getState().save(saved, true).catch(() => {});
+    if (saved)
+      void useFavorites
+        .getState()
+        .save(saved, true)
+        .catch(() => {});
   });
   const filterSignal = useStableEvent(() => toggleSignal(displayState));
-  const selected =
-    signalFilter !== null && signalGroup(signalFilter) === signalGroup(displayState);
+  const selected = signalFilter !== null && signalGroup(signalFilter) === signalGroup(displayState);
   const signalAccessibilityState = useMemo(() => ({ selected }), [selected]);
   const sessionAccessibilityState = useMemo(
     () => ({ selected: sessionSelected }),
@@ -766,6 +770,7 @@ const styles = StyleSheet.create((theme) => ({
     flexGrow: 1,
     flexBasis: theme.fontSize.sm,
     minWidth: 0,
+    textAlign: "right",
   },
   list: { flexGrow: 0, flexShrink: 1 },
   row: {
