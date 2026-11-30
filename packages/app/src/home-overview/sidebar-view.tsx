@@ -334,6 +334,24 @@ function resolveDisplayState(item: HomeSession, manuallyUnread: boolean): Displa
   return item.state;
 }
 
+function resolveHoverCardActions(input: {
+  enabled: boolean;
+  canRename: boolean;
+  favoriteMode: boolean;
+  saveName: (value: string) => Promise<void>;
+  toggleUnread: () => void;
+  remove: () => void;
+  removeLabel: string;
+}) {
+  if (!input.enabled) return {};
+  return {
+    onRename: input.canRename ? input.saveName : undefined,
+    onToggleUnread: input.toggleUnread,
+    onRemove: input.remove,
+    removeLabel: input.removeLabel,
+  };
+}
+
 function hasAttentionUnread(item: HomeSession): boolean {
   return (
     item.state === "finished" || item.state === "attention" || Boolean(item.agent.requiresAttention)
@@ -484,6 +502,14 @@ function ActiveSessionRow({
   const isUnread = manuallyUnread || attentionUnread;
   const displayState = resolveDisplayState(item, manuallyUnread);
   const dismiss = useStableEvent(() => dismissSession(key));
+  const hoverActions = !compact && !isNative;
+  const removeFavorite = useStableEvent(() => {
+    const target = favoriteKey({ serverId: item.agent.serverId, agentId: item.agent.id });
+    const saved = useFavorites
+      .getState()
+      .document.entries.find((entry) => favoriteKey(entry) === target);
+    if (saved) void useFavorites.getState().save(saved, true).catch(() => {});
+  });
   const filterSignal = useStableEvent(() => toggleSignal(displayState));
   const selected =
     signalFilter !== null && signalGroup(signalFilter) === signalGroup(displayState);
@@ -518,9 +544,17 @@ function ActiveSessionRow({
     }
     openSession(item.agent.serverId, item.agent.id);
   });
+  const hoverCardActions = resolveHoverCardActions({
+    enabled: hoverActions,
+    canRename: Boolean(client),
+    favoriteMode,
+    saveName,
+    toggleUnread,
+    remove: favoriteMode ? removeFavorite : dismiss,
+    removeLabel: t(favoriteMode ? "homeOverview.removeFavorite" : "homeOverview.removeRecentShort"),
+  });
   const pressableStyle = useStableEvent((state: Parameters<typeof rowStyle>[0]) => [
     rowStyle(state),
-    showActions && !compact && styles.rowWithActions,
     compact && styles.compactRow,
     sessionSelected && styles.selectedRow,
   ]);
@@ -535,9 +569,8 @@ function ActiveSessionRow({
         workspaceId={item.agent.workspaceId}
         cwd={item.agent.cwd}
         lastActivityAt={item.agent.lastActivityAt}
-        onRename={client ? openRename : undefined}
         isUnread={isUnread}
-        onToggleUnread={toggleUnread}
+        {...hoverCardActions}
       >
         <Pressable
           accessibilityRole="button"
@@ -573,19 +606,21 @@ function ActiveSessionRow({
           </View>
         </Pressable>
       </SessionHoverCard>
-      <ActiveSessionActions
-        item={item}
-        favoriteMode={favoriteMode}
-        compact={compact}
-        showActions={showActions}
-        canRename={Boolean(client)}
-        isUnread={isUnread}
-        onToggleUnread={toggleUnread}
-        onOpenRename={openRename}
-        onDismiss={dismiss}
-        onFocus={focus}
-        onBlur={blur}
-      />
+      {hoverActions ? null : (
+        <ActiveSessionActions
+          item={item}
+          favoriteMode={favoriteMode}
+          compact={compact}
+          showActions={showActions}
+          canRename={Boolean(client)}
+          isUnread={isUnread}
+          onToggleUnread={toggleUnread}
+          onOpenRename={openRename}
+          onDismiss={dismiss}
+          onFocus={focus}
+          onBlur={blur}
+        />
+      )}
       <Tooltip delayDuration={200}>
         <TooltipTrigger asChild>
           <Pressable
@@ -705,7 +740,6 @@ const styles = StyleSheet.create((theme) => ({
   resizeBoundary: { position: "absolute", left: 0, right: 0, bottom: 0, zIndex: 10 },
   compactSection: { maxHeight: "40%" },
   compactRow: { minHeight: 48, paddingRight: 152 },
-  rowWithActions: { paddingRight: 132 },
   heading: {
     flexDirection: "row",
     alignItems: "center",

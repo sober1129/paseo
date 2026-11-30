@@ -301,6 +301,7 @@ export const zhCN: TranslationResources = {
 
     removeRecent: "从最近活跃移除 {{name}}",
     removeRecentHint: "今天暂时隐藏，保留会话",
+    removeRecentShort: "移除",
     markUnread: "标为未读",
     markRead: "标为已读",
     clearSignalFilter: "清除状态筛选",

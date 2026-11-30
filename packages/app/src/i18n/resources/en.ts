@@ -302,6 +302,7 @@ export const en = {
 
     removeRecent: "Remove {{name}} from recent activity",
     removeRecentHint: "Hide for today; keep the conversation",
+    removeRecentShort: "Remove",
     markUnread: "Mark unread",
     markRead: "Mark read",
     clearSignalFilter: "Clear status filter",

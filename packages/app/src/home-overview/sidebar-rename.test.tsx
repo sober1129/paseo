@@ -12,7 +12,8 @@ const mocks = vi.hoisted(() => ({
   updateAgent: vi.fn(),
   clearAgentAttention: vi.fn().mockResolvedValue(undefined),
   modal: null as AdaptiveRenameModalProps | null,
-  hoverCardOnRename: undefined as (() => void) | undefined,
+  hoverCardOnRename: undefined as ((value: string) => Promise<void>) | undefined,
+  hoverCardOnRemove: undefined as (() => void) | undefined,
   hoverCardOnToggleUnread: undefined as (() => void) | undefined,
 }));
 vi.mock("@/runtime/host-runtime", () => ({
@@ -32,13 +33,16 @@ vi.mock("@/components/session-hover-card", () => ({
     children,
     onRename,
     onToggleUnread,
+    onRemove,
   }: {
     children: React.ReactNode;
-    onRename?: () => void;
+    onRename?: (value: string) => Promise<void>;
     onToggleUnread?: () => void;
+    onRemove?: () => void;
   }) => {
     mocks.hoverCardOnRename = onRename;
     mocks.hoverCardOnToggleUnread = onToggleUnread;
+    mocks.hoverCardOnRemove = onRemove;
     return children;
   },
 }));
@@ -133,30 +137,23 @@ it("opens rename on double click in both recent and favorites and saves to the c
     expect(mocks.updateAgent).toHaveBeenCalledWith("agent-1", { name: "New title" });
     act(() => mocks.modal!.onClose());
     expect(mocks.modal?.visible).toBe(false);
-    // Row rename button in recent list opens modal without opening the session
-    const renameButton = container.querySelector(
-      '[data-testid="sidebar-active-rename-host-190-agent-1"]',
-    )!;
-    act(() =>
-      renameButton.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })),
-    );
-    expect(mocks.modal?.visible).toBe(true);
-    expect(open).toHaveBeenCalledOnce();
-    act(() => mocks.modal!.onClose());
-    expect(mocks.modal?.visible).toBe(false);
-    // Hover card rename action also opens modal
+    // Desktop: the row carries no inline actions; they live in the hover card.
+    expect(
+      container.querySelector('[data-testid="sidebar-active-rename-host-190-agent-1"]'),
+    ).toBeNull();
+    expect(
+      container.querySelector('[data-testid="sidebar-active-unread-host-190-agent-1"]'),
+    ).toBeNull();
+    // Hover card inline rename saves to the correct host agent
     expect(mocks.hoverCardOnRename).toBeTypeOf("function");
-    act(() => mocks.hoverCardOnRename?.());
-    expect(mocks.modal?.visible).toBe(true);
-    act(() => mocks.modal!.onClose());
-    expect(mocks.modal?.visible).toBe(false);
-    // Mark idle session unread and then read again
+    mocks.updateAgent.mockClear();
+    await act(async () => {
+      await mocks.hoverCardOnRename?.("  Inline title  ");
+    });
+    expect(mocks.updateAgent).toHaveBeenCalledWith("agent-1", { name: "Inline title" });
+    // Mark idle session unread and then read again from the hover card
     useUnreadSessions.setState({ unread: [] });
-    const unreadButton = () =>
-      container.querySelector('[data-testid="sidebar-active-unread-host-190-agent-1"]')!;
-    act(() =>
-      unreadButton().dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })),
-    );
+    act(() => mocks.hoverCardOnToggleUnread?.());
     expect(useUnreadSessions.getState().unread).toEqual([JSON.stringify(["host-190", "agent-1"])]);
     expect(
       container.querySelector('[data-testid="sidebar-signal-host-190-agent-1"]')?.textContent,
@@ -166,6 +163,8 @@ it("opens rename on double click in both recent and favorites and saves to the c
     expect(
       container.querySelector('[data-testid="sidebar-signal-host-190-agent-1"]')?.textContent,
     ).toBe("homeOverview.signal.idle");
+    // Hover card remove hides the session from recent activity for today
+    expect(mocks.hoverCardOnRemove).toBeTypeOf("function");
     act(() =>
       container
         .querySelector('[data-testid="sidebar-tab-favorites"]')!
