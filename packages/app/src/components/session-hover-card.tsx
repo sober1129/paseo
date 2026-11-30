@@ -1,7 +1,7 @@
 import { SessionColorDots, useSessionTitleStyle } from "@/home-overview/session-colors";
 import { useCallback, useEffect, useRef, useState, type PropsWithChildren } from "react";
 import { Pressable, Text, View, type GestureResponderEvent } from "react-native";
-import { Folder, Globe, Mail, MailOpen, Pencil, X } from "lucide-react-native";
+import { Folder, Globe, Mail, MailOpen, X } from "lucide-react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
 import { useSessionStore } from "@/stores/session-store";
@@ -19,7 +19,7 @@ interface SessionHoverCardProps {
   cwd?: string;
   lastActivityAt?: Date;
   disabled?: boolean;
-  /** Inline rename: double-click the name (or the pencil beside it) and press Enter to save. */
+  /** Inline rename: double-click the name and press Enter to save. */
   onRename?: (value: string) => Promise<void> | void;
   isUnread?: boolean;
   onToggleUnread?: () => void;
@@ -49,7 +49,6 @@ export function SessionHoverCard({
 
 const ThemedFolder = withUnistyles(Folder);
 const ThemedGlobe = withUnistyles(Globe);
-const ThemedPencil = withUnistyles(Pencil);
 const cardIconColor = (theme: import("@/styles/theme").Theme) => ({
   color: theme.colors.foregroundMuted,
 });
@@ -173,18 +172,6 @@ function SessionHoverTitle({
           {title}
         </Text>
       </Pressable>
-      {onRename ? (
-        <Pressable
-          onPress={startEditing}
-          accessibilityRole="button"
-          accessibilityLabel={t("workspace.tabs.menu.rename")}
-          testID="sidebar-session-hover-rename"
-          hitSlop={6}
-          style={styles.titlePencil}
-        >
-          <ThemedPencil size={13} uniProps={cardIconColor} />
-        </Pressable>
-      ) : null}
     </View>
   );
 }
@@ -319,14 +306,6 @@ const styles = StyleSheet.create((theme) => ({
     gap: theme.spacing[1],
   },
   titlePressable: { flexShrink: 1, minWidth: 0 },
-  titlePencil: {
-    width: 22,
-    height: 22,
-    flexShrink: 0,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: theme.borderRadius.full,
-  },
   titleEditor: { flex: 1, minWidth: 0, gap: theme.spacing[1] },
   titleInput: {
     minWidth: 0,
