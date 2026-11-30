@@ -1,5 +1,6 @@
 import { useSessionTitleStyle } from "@/home-overview/session-colors";
 import { SessionHoverCard } from "@/components/session-hover-card";
+import { StatusRing } from "@/components/status-ring";
 import { useRevealConversation } from "./sidebar-reveal";
 import { FavoriteButton } from "@/home-overview/favorites";
 import { appendWorkspaceAgentRows, uniqueConversationRows } from "./unique-conversation-rows";
@@ -23,7 +24,7 @@ import { agentTabTarget } from "@/stores/conversation-layout";
 import { density } from "@/styles/density";
 import { isNative, isWeb } from "@/constants/platform";
 import { useIsCompactFormFactor } from "@/constants/layout";
-import { useSessionStore } from "@/stores/session-store";
+import { useSessionStore, type Agent } from "@/stores/session-store";
 
 export function selectSidebarConversations(
   sessions: ReturnType<typeof useSessionStore.getState>["sessions"],
@@ -152,6 +153,40 @@ function resolveHoverRename(
   onRename: (value: string) => Promise<void>,
 ): ((value: string) => Promise<void>) | undefined {
   return client && agentId ? onRename : undefined;
+}
+
+export function isConversationRunning(agent: Agent | undefined): boolean {
+  if (!agent || agent.status === "error" || agent.attentionReason === "error") return false;
+  if (agent.pendingPermissions.length > 0 || agent.attentionReason === "permission") return false;
+  return (
+    agent.status === "running" || agent.status === "initializing" || agent.turn.phase === "open"
+  );
+}
+
+function ConversationRunningIndicator({
+  serverId,
+  agentId,
+  id,
+  ended,
+}: {
+  serverId: string;
+  agentId?: string;
+  id: string;
+  ended: boolean;
+}) {
+  const running = useSessionStore((state) =>
+    isConversationRunning(agentId ? state.sessions[serverId]?.agents.get(agentId) : undefined),
+  );
+  if (!running || ended) return null;
+  return (
+    <View
+      style={styles.runningIndicator}
+      pointerEvents="none"
+      testID={`sidebar-conversation-running-${id}`}
+    >
+      <StatusRing />
+    </View>
+  );
 }
 
 function ConversationRow({
@@ -308,6 +343,12 @@ function ConversationRow({
               style={styles.rowMain}
               testID={`sidebar-conversation-${id}`}
             >
+              <ConversationRunningIndicator
+                serverId={serverId}
+                agentId={agentId}
+                id={id}
+                ended={ended}
+              />
               <Text numberOfLines={1} style={[styles.title, ended && styles.muted, titleStyle]}>
                 {title}
               </Text>
@@ -381,6 +422,7 @@ const styles = StyleSheet.create((theme) => ({
     alignItems: "center",
     gap: theme.spacing[2],
   },
+  runningIndicator: { position: "absolute", left: -20 },
   selected: { backgroundColor: theme.colors.surfaceSidebarSelected },
   highlight: { backgroundColor: theme.colors.surfaceSidebarHover },
   actions: {

@@ -549,3 +549,22 @@ describe("host-created sidebar conversations", () => {
     }
   });
 });
+
+describe("conversation running indicator", () => {
+  it("distinguishes active turns from idle, failed, and permission-waiting sessions", async () => {
+    const { isConversationRunning } = await import("./sidebar/sidebar-conversation-list");
+    const makeAgent = (status: string, phase: string, overrides = {}) =>
+      ({ status, turn: { phase }, pendingPermissions: [], ...overrides }) as unknown as Parameters<
+        typeof isConversationRunning
+      >[0];
+    expect(isConversationRunning(undefined)).toBe(false);
+    expect(isConversationRunning(makeAgent("running", "idle"))).toBe(true);
+    expect(isConversationRunning(makeAgent("initializing", "idle"))).toBe(true);
+    expect(isConversationRunning(makeAgent("idle", "open"))).toBe(true);
+    expect(isConversationRunning(makeAgent("idle", "idle"))).toBe(false);
+    expect(isConversationRunning(makeAgent("error", "open"))).toBe(false);
+    expect(
+      isConversationRunning(makeAgent("running", "open", { attentionReason: "permission" })),
+    ).toBe(false);
+  });
+});
