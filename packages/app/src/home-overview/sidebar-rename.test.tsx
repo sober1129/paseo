@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { ActiveSessionSidebarView } from "./sidebar-view";
 import { useUnreadSessions } from "./sidebar-unread";
+import { useDismissedSessions } from "./sidebar-dismissed";
 import type { AdaptiveRenameModalProps } from "@/components/rename-modal";
 import type { HomeSession } from "./model";
 
@@ -178,6 +179,77 @@ it("opens rename on double click in both recent and favorites and saves to the c
     await expect(mocks.modal!.onSubmit("Retry title")).rejects.toThrow("offline");
   } finally {
     act(() => root.unmount());
+    dom.window.close();
+  }
+});
+
+it("restores a dismissed session when activity advances, including legacy running sessions", async () => {
+  const dom = new JSDOM("<!doctype html><html><body></body></html>");
+  for (const key of ["window", "document", "navigator", "HTMLElement", "Element", "Node"])
+    vi.stubGlobal(key, dom.window[key as keyof Window]);
+  vi.stubGlobal("React", React);
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.spyOn(AppState, "addEventListener").mockReturnValue({ remove: vi.fn() });
+  const container = document.createElement("div");
+  document.body.appendChild(container);
+  const root = createRoot(container);
+  const key = JSON.stringify(["host-190", "agent-restore"]);
+  const initial = {
+    state: "idle",
+    agent: {
+      id: "agent-restore",
+      serverId: "host-190",
+      serverLabel: "190",
+      title: "Restore me",
+      provider: "codex",
+      cwd: "/repo",
+      lastActivityAt: new Date(1000),
+    },
+  } as HomeSession;
+  const render = (session: HomeSession) =>
+    root.render(
+      <ActiveSessionSidebarView sessions={[session]} loading={false} openSession={vi.fn()} />,
+    );
+  const row = () =>
+    container.querySelector('[data-testid="sidebar-active-session-host-190-agent-restore"]');
+  try {
+    useDismissedSessions.setState({ day: "", hidden: [], activityAtDismissal: {} });
+    await act(async () => render(initial));
+    expect(row()).not.toBeNull();
+    await act(async () => {
+      mocks.hoverCardOnRemove?.();
+    });
+    expect(row()).toBeNull();
+    await act(async () => render(initial));
+    expect(row()).toBeNull();
+    await act(async () =>
+      render({
+        ...initial,
+        state: "running",
+        agent: { ...initial.agent, lastActivityAt: new Date(2000) },
+      }),
+    );
+    expect(row()).not.toBeNull();
+    expect(useDismissedSessions.getState().hidden).not.toContain(key);
+    await act(async () => {
+      useDismissedSessions.setState({
+        day: new Date().toDateString(),
+        hidden: [key],
+        activityAtDismissal: {},
+      });
+    });
+    expect(row()).not.toBeNull();
+    await act(async () => {
+      useDismissedSessions.getState().dismiss(new Date().toDateString(), key, 2000);
+    });
+    expect(row()).toBeNull();
+    await act(async () => {
+      useDismissedSessions.getState().restoreByAgentId("agent-restore");
+    });
+    expect(row()).not.toBeNull();
+  } finally {
+    act(() => root.unmount());
+    useDismissedSessions.setState({ day: "", hidden: [], activityAtDismissal: {} });
     dom.window.close();
   }
 });

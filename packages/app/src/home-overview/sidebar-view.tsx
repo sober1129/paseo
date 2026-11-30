@@ -89,7 +89,24 @@ export function ActiveSessionSidebarView({
   const [day, setDay] = useState(() => new Date().toDateString());
   const dismissals = useDismissedSessions();
   const unreadKeys = useUnreadSessions((state) => state.unread);
-  const dismissSession = useStableEvent((key: string) => dismissals.dismiss(day, key));
+  const dismissSession = useStableEvent((key: string) => {
+    const session = sessions.find((row) => sessionKey(row) === key);
+    dismissals.dismiss(day, key, session?.agent.lastActivityAt.getTime() ?? 0);
+  });
+  useEffect(() => {
+    if (dismissals.day !== day || dismissals.hidden.length === 0) return;
+    const keys = sessions
+      .filter((row) => {
+        const key = sessionKey(row);
+        if (!dismissals.hidden.includes(key)) return false;
+        const previous = dismissals.activityAtDismissal?.[key];
+        return previous === undefined
+          ? row.state === "running" || row.state === "starting"
+          : row.agent.lastActivityAt.getTime() > previous;
+      })
+      .map(sessionKey);
+    if (keys.length) dismissals.restore(keys);
+  }, [day, dismissals, sessions]);
   useEffect(() => {
     const now = new Date();
     const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);

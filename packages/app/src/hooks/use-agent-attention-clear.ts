@@ -8,6 +8,7 @@ import {
 import { getIsAppActivelyVisible } from "@/utils/app-visibility";
 import { isWeb } from "@/constants/platform";
 import { useUnreadSessions } from "@/home-overview/sidebar-unread";
+import { useDismissedSessions } from "@/home-overview/sidebar-dismissed";
 
 type AttentionReason = "finished" | "error" | "permission" | null | undefined;
 
@@ -130,6 +131,7 @@ export function useAgentAttentionClear({
       const resolvedAgentId = agentId?.trim();
       if (resolvedAgentId) {
         useUnreadSessions.getState().clearByAgentId(resolvedAgentId);
+        useDismissedSessions.getState().restoreByAgentId(resolvedAgentId);
       }
       clearAttention("prompt-send");
     }, [agentId, clearAttention]),
