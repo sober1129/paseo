@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { AdaptiveRenameModal } from "@/components/rename-modal";
 import { useHostRuntimeClient } from "@/runtime/host-runtime";
 import { isNative, isWeb } from "@/constants/platform";
-import { X } from "lucide-react-native";
+import { Pencil, X } from "lucide-react-native";
 import { SessionHoverCard } from "@/components/session-hover-card";
 import { useDismissedSessions } from "./sidebar-dismissed";
 import { ResizeHandle } from "@/components/resize-handle";
@@ -364,6 +364,7 @@ function ActiveSessionRow({
   const titleStyle = useSessionTitleStyle(item.agent.serverId, item.agent.id);
   const client = useHostRuntimeClient(item.agent.serverId);
   const [editing, setEditing] = useState(false);
+  const openRename = useStableEvent(() => setEditing(true));
   const closeRename = useStableEvent(() => setEditing(false));
   const saveName = useStableEvent(async (value: string) => {
     if (!client) throw new Error("Host disconnected");
@@ -378,6 +379,7 @@ function ActiveSessionRow({
   });
   const pressableStyle = useStableEvent((state: Parameters<typeof rowStyle>[0]) => [
     rowStyle(state),
+    showActions && !compact && styles.rowWithActions,
     compact && styles.compactRow,
     sessionSelected && styles.selectedRow,
   ]);
@@ -392,6 +394,7 @@ function ActiveSessionRow({
         workspaceId={item.agent.workspaceId}
         cwd={item.agent.cwd}
         lastActivityAt={item.agent.lastActivityAt}
+        onRename={client ? openRename : undefined}
       >
         <Pressable
           accessibilityRole="button"
@@ -431,6 +434,26 @@ function ActiveSessionRow({
         ]}
         pointerEvents={showActions ? "auto" : "none"}
       >
+        {client ? (
+          <Tooltip delayDuration={200}>
+            <TooltipTrigger asChild>
+              <Button
+                size="xs"
+                variant="ghost"
+                leftIcon={Pencil}
+                accessibilityLabel={t("workspace.tabs.menu.rename")}
+                testID={`sidebar-active-rename-${item.agent.serverId}-${item.agent.id}`}
+                onPress={openRename}
+                onFocus={focus}
+                onBlur={blur}
+                disabled={!showActions}
+              />
+            </TooltipTrigger>
+            <TooltipContent side="top">
+              <Text>{t("workspace.tabs.menu.rename")}</Text>
+            </TooltipContent>
+          </Tooltip>
+        ) : null}
         {favoriteMode ? (
           <FavoriteButton
             serverId={item.agent.serverId}
@@ -542,7 +565,8 @@ const styles = StyleSheet.create((theme) => ({
   },
   resizeBoundary: { position: "absolute", left: 0, right: 0, bottom: 0, zIndex: 10 },
   compactSection: { maxHeight: "40%" },
-  compactRow: { minHeight: 48, paddingRight: 100 },
+  compactRow: { minHeight: 48, paddingRight: 124 },
+  rowWithActions: { paddingRight: 102 },
   heading: {
     flexDirection: "row",
     alignItems: "center",
@@ -588,12 +612,13 @@ const styles = StyleSheet.create((theme) => ({
     position: "absolute",
     right: 48,
     top: 0,
-    width: 28,
     height: 36,
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
+    justifyContent: "flex-end",
+    gap: 2,
   },
-  compactRemoveSlot: { right: 56, width: 40, height: 48 },
+  compactRemoveSlot: { right: 56, height: 48, gap: 4 },
   signalSlot: {
     position: "absolute",
     right: 0,

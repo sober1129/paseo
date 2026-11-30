@@ -1,10 +1,11 @@
 import { SessionColorDots, useSessionTitleStyle } from "@/home-overview/session-colors";
 import type { PropsWithChildren } from "react";
 import { Text, View } from "react-native";
-import { Folder, Globe } from "lucide-react-native";
+import { Folder, Globe, Pencil } from "lucide-react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
 import { useSessionStore } from "@/stores/session-store";
+import { Button } from "@/components/ui/button";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 
 interface SessionHoverCardProps {
@@ -16,6 +17,7 @@ interface SessionHoverCardProps {
   cwd?: string;
   lastActivityAt?: Date;
   disabled?: boolean;
+  onRename?: () => void;
 }
 
 export function SessionHoverCard({
@@ -52,6 +54,7 @@ function SessionHoverDetails({
   workspaceId,
   cwd,
   lastActivityAt: activityOverride,
+  onRename,
 }: SessionHoverCardProps) {
   const { t, i18n } = useTranslation();
   const titleStyle = useSessionTitleStyle(serverId, agentId);
@@ -92,7 +95,23 @@ function SessionHoverDetails({
         <ThemedGlobe size={16} uniProps={cardIconColor} />
         <Text style={styles.cardText}>{hostLabel}</Text>
       </View>
-      {agentId && <SessionColorDots serverId={serverId} agentId={agentId} />}
+      {(agentId || onRename) && (
+        <View style={styles.cardFooter}>
+          {agentId ? <SessionColorDots serverId={serverId} agentId={agentId} /> : <View />}
+          {onRename ? (
+            <Button
+              size="xs"
+              variant="ghost"
+              leftIcon={Pencil}
+              onPress={onRename}
+              accessibilityLabel={t("workspace.tabs.menu.rename")}
+              testID="sidebar-session-hover-rename"
+            >
+              {t("workspace.tabs.menu.rename")}
+            </Button>
+          ) : null}
+        </View>
+      )}
     </>
   );
 }
@@ -119,4 +138,10 @@ const styles = StyleSheet.create((theme) => ({
   cardTime: { color: theme.colors.foregroundMuted, fontSize: theme.fontSize.sm, flexShrink: 0 },
   cardInfo: { flexDirection: "row", alignItems: "center", gap: theme.spacing[2] },
   cardText: { flex: 1, minWidth: 0, color: theme.colors.foreground, fontSize: theme.fontSize.base },
+  cardFooter: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: theme.spacing[2],
+  },
 }));

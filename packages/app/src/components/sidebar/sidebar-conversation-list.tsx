@@ -146,6 +146,14 @@ export function SidebarConversationList({
   );
 }
 
+function resolveHoverRename(
+  client: unknown,
+  agentId: string | undefined,
+  onRename: () => void,
+): (() => void) | undefined {
+  return client && agentId ? onRename : undefined;
+}
+
 function ConversationRow({
   ownerServerId,
   workspaceId,
@@ -280,6 +288,7 @@ function ConversationRow({
           hostLabel={hostLabel}
           workspaceId={agentWorkspaceId ?? workspaceId}
           agentId={agentId}
+          onRename={resolveHoverRename(client, agentId, showRename)}
         >
           <View
             style={[

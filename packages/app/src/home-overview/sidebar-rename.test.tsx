@@ -10,6 +10,7 @@ import type { HomeSession } from "./model";
 const mocks = vi.hoisted(() => ({
   updateAgent: vi.fn(),
   modal: null as AdaptiveRenameModalProps | null,
+  hoverCardOnRename: undefined as (() => void) | undefined,
 }));
 vi.mock("@/runtime/host-runtime", () => ({
   useHostRuntimeClient: () => ({ updateAgent: mocks.updateAgent }),
@@ -21,7 +22,16 @@ vi.mock("@/components/rename-modal", () => ({
   },
 }));
 vi.mock("@/components/session-hover-card", () => ({
-  SessionHoverCard: ({ children }: { children: React.ReactNode }) => children,
+  SessionHoverCard: ({
+    children,
+    onRename,
+  }: {
+    children: React.ReactNode;
+    onRename?: () => void;
+  }) => {
+    mocks.hoverCardOnRename = onRename;
+    return children;
+  },
 }));
 vi.mock("./favorites", () => ({
   FavoriteButton: () => null,
@@ -32,7 +42,19 @@ vi.mock("@/components/ui/tooltip", () => {
   const Wrapper = ({ children }: { children: React.ReactNode }) => children;
   return { Tooltip: Wrapper, TooltipTrigger: Wrapper, TooltipContent: () => null };
 });
-vi.mock("@/components/ui/button", () => ({ Button: () => null }));
+vi.mock("@/components/ui/button", () => ({
+  Button: ({
+    onPress,
+    testID,
+    accessibilityLabel,
+  }: {
+    onPress?: () => void;
+    testID?: string;
+    accessibilityLabel?: string;
+  }) => (
+    <button type="button" data-testid={testID} aria-label={accessibilityLabel} onClick={onPress} />
+  ),
+}));
 vi.mock("@/constants/platform", () => ({ isWeb: true, isNative: false }));
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: "en" } }),
@@ -100,6 +122,23 @@ it("opens rename on double click in both recent and favorites and saves to the c
     expect(open).toHaveBeenCalledOnce();
     await mocks.modal!.onSubmit("  New title  ");
     expect(mocks.updateAgent).toHaveBeenCalledWith("agent-1", { name: "New title" });
+    act(() => mocks.modal!.onClose());
+    expect(mocks.modal?.visible).toBe(false);
+    // Row rename button in recent list opens modal without opening the session
+    const renameButton = container.querySelector(
+      '[data-testid="sidebar-active-rename-host-190-agent-1"]',
+    )!;
+    act(() =>
+      renameButton.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })),
+    );
+    expect(mocks.modal?.visible).toBe(true);
+    expect(open).toHaveBeenCalledOnce();
+    act(() => mocks.modal!.onClose());
+    expect(mocks.modal?.visible).toBe(false);
+    // Hover card rename action also opens modal
+    expect(mocks.hoverCardOnRename).toBeTypeOf("function");
+    act(() => mocks.hoverCardOnRename?.());
+    expect(mocks.modal?.visible).toBe(true);
     act(() => mocks.modal!.onClose());
     expect(mocks.modal?.visible).toBe(false);
     act(() =>
