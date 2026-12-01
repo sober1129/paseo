@@ -172,6 +172,7 @@ export function ActiveSessionSidebarView({
       item={item}
       selected={sessionKey(item) === selectedKey}
       favoriteMode={tab === "favorites"}
+      isFavorite={favoriteKeys.has(sessionKey(item))}
       compact={compact}
       openSession={handleOpenSession}
       toggleSignal={toggleSignal}
@@ -356,8 +357,10 @@ function resolveHoverCardActions(input: {
   enabled: boolean;
   canRename: boolean;
   favoriteMode: boolean;
+  isFavorite: boolean;
   saveName: (value: string) => Promise<void>;
   toggleUnread: () => void;
+  toggleFavorite: () => void;
   remove: () => void;
   removeLabel: string;
 }) {
@@ -365,6 +368,12 @@ function resolveHoverCardActions(input: {
   return {
     onRename: input.canRename ? input.saveName : undefined,
     onToggleUnread: input.toggleUnread,
+    ...(input.favoriteMode
+      ? {}
+      : {
+          isFavorite: input.isFavorite,
+          onToggleFavorite: input.toggleFavorite,
+        }),
     onRemove: input.remove,
     removeLabel: input.removeLabel,
   };
@@ -450,14 +459,13 @@ function ActiveSessionActions({
           </TooltipContent>
         </Tooltip>
       ) : null}
-      {favoriteMode ? (
-        <FavoriteButton
-          serverId={item.agent.serverId}
-          agentId={item.agent.id}
-          title={item.agent.title || item.agent.provider}
-          hostLabel={item.agent.serverLabel}
-        />
-      ) : (
+      <FavoriteButton
+        serverId={item.agent.serverId}
+        agentId={item.agent.id}
+        title={item.agent.title || item.agent.provider}
+        hostLabel={item.agent.serverLabel}
+      />
+      {favoriteMode ? null : (
         <Tooltip delayDuration={200}>
           <TooltipTrigger asChild>
             <Button
@@ -491,6 +499,7 @@ function ActiveSessionRow({
   item,
   selected: sessionSelected,
   favoriteMode,
+  isFavorite,
   compact,
   openSession,
   toggleSignal,
@@ -500,6 +509,7 @@ function ActiveSessionRow({
   item: HomeSession;
   selected: boolean;
   favoriteMode: boolean;
+  isFavorite: boolean;
   dismissSession(key: string): void;
   compact: boolean;
   signalFilter: DisplayStatus | null;
@@ -521,16 +531,24 @@ function ActiveSessionRow({
   const displayState = resolveDisplayState(item, manuallyUnread);
   const dismiss = useStableEvent(() => dismissSession(key));
   const hoverActions = !compact && !isNative;
+  const toggleFavorite = useStableEvent(() => {
+    const target = favoriteKey({ serverId: item.agent.serverId, agentId: item.agent.id });
+    const store = useFavorites.getState();
+    const saved = store.document?.entries.find((entry) => favoriteKey(entry) === target);
+    const entry = saved ?? {
+      serverId: item.agent.serverId,
+      agentId: item.agent.id,
+      title: (item.agent.title || item.agent.provider).slice(0, 500),
+      hostLabel: item.agent.serverLabel.slice(0, 200),
+      addedAt: Date.now(),
+    };
+    void store.save(entry, Boolean(saved ?? isFavorite)).catch(() => {});
+  });
   const removeFavorite = useStableEvent(() => {
     const target = favoriteKey({ serverId: item.agent.serverId, agentId: item.agent.id });
-    const saved = useFavorites
-      .getState()
-      .document.entries.find((entry) => favoriteKey(entry) === target);
-    if (saved)
-      void useFavorites
-        .getState()
-        .save(saved, true)
-        .catch(() => {});
+    const store = useFavorites.getState();
+    const saved = store.document?.entries.find((entry) => favoriteKey(entry) === target);
+    if (saved) void store.save(saved, true).catch(() => {});
   });
   const filterSignal = useStableEvent(() => toggleSignal(displayState));
   const selected = signalFilter !== null && signalGroup(signalFilter) === signalGroup(displayState);
@@ -569,8 +587,10 @@ function ActiveSessionRow({
     enabled: hoverActions,
     canRename: Boolean(client),
     favoriteMode,
+    isFavorite,
     saveName,
     toggleUnread,
+    toggleFavorite,
     remove: favoriteMode ? removeFavorite : dismiss,
     removeLabel: t(favoriteMode ? "homeOverview.removeFavorite" : "homeOverview.removeRecentShort"),
   });
@@ -580,9 +600,10 @@ function ActiveSessionRow({
     sessionSelected && styles.selectedRow,
   ]);
   return (
-    <View style={styles.rowContainer} onPointerEnter={enter} onPointerLeave={leave}>
+    <>
       <SessionHoverCard
         disabled={compact || editing}
+        trigger="contextMenu"
         agentId={item.agent.id}
         title={item.agent.title || item.agent.provider}
         serverId={item.agent.serverId}
@@ -593,76 +614,84 @@ function ActiveSessionRow({
         isUnread={isUnread}
         {...hoverCardActions}
       >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`${item.agent.serverLabel} · ${item.agent.title || item.agent.provider} · ${t(`homeOverview.state.${displayState}`)}`}
-          testID={`sidebar-active-session-${item.agent.serverId}-${item.agent.id}`}
-          accessibilityState={sessionAccessibilityState}
-          onPress={open}
-          onFocus={focus}
-          onBlur={blur}
-          style={pressableStyle}
-        >
-          <View style={styles.line}>
-            <View
-              style={[styles.statusDot, statusDotStyle(displayState)]}
-              testID="sidebar-active-status-dot"
-            />
-            <Text
-              numberOfLines={1}
-              ellipsizeMode="tail"
-              style={[styles.title, titleStyle ?? titleStatusStyle(displayState)]}
-              testID="sidebar-active-title"
-            >
-              {item.agent.title || item.agent.provider}
-            </Text>
-            <Text
-              numberOfLines={1}
-              ellipsizeMode="tail"
-              style={styles.meta}
-              testID="sidebar-active-host"
-            >
-              {item.agent.serverLabel}
-            </Text>
-          </View>
-        </Pressable>
-      </SessionHoverCard>
-      {hoverActions ? null : (
-        <ActiveSessionActions
-          item={item}
-          favoriteMode={favoriteMode}
-          compact={compact}
-          showActions={showActions}
-          canRename={Boolean(client)}
-          isUnread={isUnread}
-          onToggleUnread={toggleUnread}
-          onOpenRename={openRename}
-          onDismiss={dismiss}
-          onFocus={focus}
-          onBlur={blur}
-        />
-      )}
-      <Tooltip delayDuration={200}>
-        <TooltipTrigger asChild>
+        <View style={styles.rowContainer} onPointerEnter={enter} onPointerLeave={leave}>
           <Pressable
-            testID={`sidebar-signal-${item.agent.serverId}-${item.agent.id}`}
             accessibilityRole="button"
-            accessibilityLabel={t("homeOverview.filterSignal", {
-              state: t(`homeOverview.state.${displayState}`),
-            })}
-            accessibilityState={signalAccessibilityState}
-            onPress={filterSignal}
-            style={[styles.signalSlot, compact && styles.compactSignalSlot]}
+            accessibilityLabel={`${item.agent.serverLabel} · ${item.agent.title || item.agent.provider} · ${t(`homeOverview.state.${displayState}`)}`}
+            testID={`sidebar-active-session-${item.agent.serverId}-${item.agent.id}`}
+            accessibilityState={sessionAccessibilityState}
+            onPress={open}
+            onFocus={focus}
+            onBlur={blur}
+            style={pressableStyle}
           >
-            <Text numberOfLines={1} style={[styles.signal, signalStyle(displayState)]}>
-              {t(`homeOverview.signal.${signalGroup(displayState)}`)}
-            </Text>
+            <View style={styles.line}>
+              <View
+                style={[styles.statusDot, statusDotStyle(displayState)]}
+                testID="sidebar-active-status-dot"
+              />
+              <Text
+                selectable={false}
+                numberOfLines={1}
+                ellipsizeMode="tail"
+                style={[styles.title, titleStyle ?? titleStatusStyle(displayState)]}
+                testID="sidebar-active-title"
+              >
+                {item.agent.title || item.agent.provider}
+              </Text>
+              <Text
+                selectable={false}
+                numberOfLines={1}
+                ellipsizeMode="tail"
+                style={styles.meta}
+                testID="sidebar-active-host"
+              >
+                {item.agent.serverLabel}
+              </Text>
+            </View>
           </Pressable>
-        </TooltipTrigger>
-        <TooltipContent side="right">
-          <Text>{t(`homeOverview.state.${displayState}`)}</Text>
-        </TooltipContent>
-      </Tooltip>
+          {hoverActions ? null : (
+            <ActiveSessionActions
+              item={item}
+              favoriteMode={favoriteMode}
+              compact={compact}
+              showActions={showActions}
+              canRename={Boolean(client)}
+              isUnread={isUnread}
+              onToggleUnread={toggleUnread}
+              onOpenRename={openRename}
+              onDismiss={dismiss}
+              onFocus={focus}
+              onBlur={blur}
+            />
+          )}
+          <Tooltip delayDuration={200}>
+            <TooltipTrigger asChild>
+              <Pressable
+                testID={`sidebar-signal-${item.agent.serverId}-${item.agent.id}`}
+                accessibilityRole="button"
+                accessibilityLabel={t("homeOverview.filterSignal", {
+                  state: t(`homeOverview.state.${displayState}`),
+                })}
+                accessibilityState={signalAccessibilityState}
+                onPress={filterSignal}
+                style={[styles.signalSlot, compact && styles.compactSignalSlot]}
+              >
+                <Text
+                  selectable={false}
+                  numberOfLines={1}
+                  style={[styles.signal, signalStyle(displayState)]}
+                >
+                  {t(`homeOverview.signal.${signalGroup(displayState)}`)}
+                </Text>
+              </Pressable>
+            </TooltipTrigger>
+            <TooltipContent side="right">
+              <Text>{t(`homeOverview.state.${displayState}`)}</Text>
+            </TooltipContent>
+          </Tooltip>
+        </View>
+      </SessionHoverCard>
       <AdaptiveRenameModal
         visible={editing}
         title={t("workspace.tabs.menu.renameAgent")}
@@ -672,7 +701,7 @@ function ActiveSessionRow({
         onSubmit={saveName}
         testID="sidebar-active-rename-modal"
       />
-    </View>
+    </>
   );
 }
 function signalGroup(state: DisplayStatus) {

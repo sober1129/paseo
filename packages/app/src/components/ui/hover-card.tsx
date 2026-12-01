@@ -34,17 +34,27 @@ import {
 
 const CLOSE_GRACE_MS = 100;
 
+type HoverCardTriggerMode = "hover" | "contextMenu";
+
 interface HoverCardContextValue {
   open: boolean;
+  trigger: HoverCardTriggerMode;
   layer: number;
+  anchorPoint: { x: number; y: number } | null;
   setTriggerRef: (node: View | null) => void;
   triggerRef: RefObject<View | null>;
   contentRef: RefObject<View | null>;
   openNow: () => void;
+  openAt: (point: { x: number; y: number }) => void;
+  closeNow: () => void;
   scheduleClose: () => void;
 }
 
 const HoverCardContext = createContext<HoverCardContextValue | null>(null);
+
+export function useHoverCardClose(): (() => void) | undefined {
+  return useContext(HoverCardContext)?.closeNow;
+}
 
 /**
  * A card that opens while the pointer is on its trigger and stays open while the pointer crosses
@@ -60,27 +70,37 @@ const HoverCardContext = createContext<HoverCardContextValue | null>(null);
  */
 export function HoverCard({
   disabled = false,
+  trigger = "hover",
   children,
 }: {
   /** Closes the card and keeps it closed, e.g. while its trigger is dragged. */
   disabled?: boolean;
+  /** How the card opens on web: pointer hover (default) or right-click context menu. */
+  trigger?: HoverCardTriggerMode;
   children: ReactNode;
 }): ReactNode {
   if (!isWeb) return children;
-  return <WebHoverCard disabled={disabled}>{children}</WebHoverCard>;
+  return (
+    <WebHoverCard disabled={disabled} trigger={trigger}>
+      {children}
+    </WebHoverCard>
+  );
 }
 
 function WebHoverCard({
   disabled,
+  trigger,
   children,
 }: {
   disabled: boolean;
+  trigger: HoverCardTriggerMode;
   children: ReactNode;
 }): ReactElement {
   const layer = useOverlayLayer("floating");
   const triggerRef = useRef<View>(null);
   const contentRef = useRef<View>(null);
   const [open, setOpen] = useState(false);
+  const [anchorPoint, setAnchorPoint] = useState<{ x: number; y: number } | null>(null);
   const graceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Read when focus arrives: by focusout the element losing focus no longer matches :focus-visible.
   const keyboardFocusedRef = useRef(false);
@@ -91,6 +111,12 @@ function WebHoverCard({
       graceTimerRef.current = null;
     }
   }, []);
+
+  const closeNow = useCallback(() => {
+    clearGraceTimer();
+    setOpen(false);
+    setAnchorPoint(null);
+  }, [clearGraceTimer]);
 
   const focusInside = useCallback(() => {
     if (!isWeb) return false;
@@ -107,6 +133,7 @@ function WebHoverCard({
   }, [focusInside]);
 
   const scheduleClose = useCallback(() => {
+    if (trigger === "contextMenu") return;
     if (keyboardFocusInside()) return;
     if (graceTimerRef.current) return;
     graceTimerRef.current = setTimeout(() => {
@@ -114,29 +141,45 @@ function WebHoverCard({
       if (keyboardFocusInside()) return;
       setOpen(false);
     }, CLOSE_GRACE_MS);
-  }, [keyboardFocusInside]);
+  }, [keyboardFocusInside, trigger]);
 
   const openNow = useCallback(() => {
     clearGraceTimer();
     if (!disabled) {
+      setAnchorPoint(null);
       setOpen(true);
     }
   }, [clearGraceTimer, disabled]);
 
+  const openAt = useCallback(
+    (point: { x: number; y: number }) => {
+      clearGraceTimer();
+      if (!disabled) {
+        setAnchorPoint(point);
+        setOpen(true);
+      }
+    },
+    [clearGraceTimer, disabled],
+  );
+
   const keyPressed = useCallback(
     (event: KeyboardEvent): boolean => {
       if (!isWeb) return false;
-      const trigger = triggerRef.current as unknown as HTMLElement | null;
-      if (!trigger) return false;
+      const triggerEl = triggerRef.current as unknown as HTMLElement | null;
+      if (!triggerEl) return false;
       if (event.key === "Escape" && open) {
+        if (trigger === "contextMenu") {
+          const activeTag = document.activeElement?.tagName;
+          if (activeTag === "INPUT" || activeTag === "TEXTAREA") return false;
+        }
         event.preventDefault();
-        if (focusInside()) trigger.focus();
-        clearGraceTimer();
-        setOpen(false);
+        if (focusInside()) triggerEl.focus();
+        closeNow();
         return true;
       } else if (
+        trigger === "hover" &&
         focusInside() &&
-        event.target === trigger &&
+        event.target === triggerEl &&
         ["ArrowDown", "Enter", " "].includes(event.key)
       ) {
         event.preventDefault();
@@ -152,7 +195,7 @@ function WebHoverCard({
       }
       return false;
     },
-    [clearGraceTimer, focusInside, open, openNow],
+    [closeNow, focusInside, open, openNow, trigger],
   );
 
   const setOverlayScope = useWebOverlayRegistration({
@@ -171,16 +214,32 @@ function WebHoverCard({
 
   useEffect(() => {
     if (!isWeb) return;
-    const trigger = triggerRef.current as unknown as HTMLElement | null;
-    if (!trigger) return;
-    const close = () => {
-      clearGraceTimer();
-      setOpen(false);
+    const triggerEl = triggerRef.current as unknown as HTMLElement | null;
+    if (!triggerEl) return;
+    const scrolled = (event: Event) => {
+      if (!(contentRef.current as unknown as HTMLElement | null)?.contains(event.target as Node))
+        closeNow();
     };
+    if (trigger === "contextMenu") {
+      const handleContextMenu = (event: MouseEvent) => {
+        if (disabled) return;
+        event.preventDefault();
+        event.stopPropagation();
+        openAt({ x: event.clientX, y: event.clientY });
+      };
+      triggerEl.addEventListener("contextmenu", handleContextMenu);
+      document.addEventListener("scroll", scrolled, true);
+      window.addEventListener("resize", closeNow);
+      return () => {
+        triggerEl.removeEventListener("contextmenu", handleContextMenu);
+        document.removeEventListener("scroll", scrolled, true);
+        window.removeEventListener("resize", closeNow);
+      };
+    }
     const focusEntered = (event: FocusEvent) => {
       const target = event.target as Element;
       keyboardFocusedRef.current = target.matches(":focus-visible");
-      if (trigger.contains(target)) {
+      if (triggerEl.contains(target)) {
         openNow();
       } else if ((contentRef.current as unknown as HTMLElement | null)?.contains(target)) {
         clearGraceTimer();
@@ -192,7 +251,7 @@ function WebHoverCard({
       const next = event.relatedTarget as Node | null;
       if (
         keyboardFocusedRef.current &&
-        !trigger.contains(next) &&
+        !triggerEl.contains(next) &&
         !(contentRef.current as unknown as HTMLElement | null)?.contains(next)
       ) {
         scheduleClose();
@@ -207,29 +266,48 @@ function WebHoverCard({
       )
         keyPressed(event);
     };
-    const scrolled = (event: Event) => {
-      if (!(contentRef.current as unknown as HTMLElement | null)?.contains(event.target as Node))
-        close();
-    };
     document.addEventListener("focusin", focusEntered);
     document.addEventListener("focusout", focusLeft);
-    trigger.addEventListener("keydown", activateClosedTrigger);
+    triggerEl.addEventListener("keydown", activateClosedTrigger);
     document.addEventListener("scroll", scrolled, true);
-    window.addEventListener("resize", close);
+    window.addEventListener("resize", closeNow);
     return () => {
       document.removeEventListener("focusin", focusEntered);
       document.removeEventListener("focusout", focusLeft);
-      trigger.removeEventListener("keydown", activateClosedTrigger);
+      triggerEl.removeEventListener("keydown", activateClosedTrigger);
       document.removeEventListener("scroll", scrolled, true);
-      window.removeEventListener("resize", close);
+      window.removeEventListener("resize", closeNow);
     };
-  }, [clearGraceTimer, keyPressed, open, openNow, scheduleClose]);
+  }, [
+    clearGraceTimer,
+    closeNow,
+    disabled,
+    keyPressed,
+    open,
+    openAt,
+    openNow,
+    scheduleClose,
+    trigger,
+  ]);
+
+  useEffect(() => {
+    if (!isWeb || trigger !== "contextMenu" || !open) return;
+    const handleOutsidePointerDown = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if ((contentRef.current as unknown as HTMLElement | null)?.contains(target)) return;
+      closeNow();
+    };
+    document.addEventListener("pointerdown", handleOutsidePointerDown, true);
+    return () => {
+      document.removeEventListener("pointerdown", handleOutsidePointerDown, true);
+    };
+  }, [closeNow, open, trigger]);
 
   // While open, the safe zone covers trigger + content + the bridge between
   // them. Close only fires when the pointer leaves the safe zone; re-entering
   // it (including the bridge) cancels the pending close.
   useHoverSafeZone({
-    enabled: open,
+    enabled: trigger === "hover" && open,
     triggerRef,
     contentRef,
     onEnterSafeZone: clearGraceTimer,
@@ -238,16 +316,27 @@ function WebHoverCard({
 
   useEffect(() => {
     if (disabled) {
-      clearGraceTimer();
-      setOpen(false);
+      closeNow();
     }
-  }, [clearGraceTimer, disabled]);
+  }, [closeNow, disabled]);
 
   useEffect(() => clearGraceTimer, [clearGraceTimer]);
 
   const value = useMemo<HoverCardContextValue>(
-    () => ({ open, layer, setTriggerRef, triggerRef, contentRef, openNow, scheduleClose }),
-    [open, layer, setTriggerRef, openNow, scheduleClose],
+    () => ({
+      open,
+      trigger,
+      layer,
+      anchorPoint,
+      setTriggerRef,
+      triggerRef,
+      contentRef,
+      openNow,
+      openAt,
+      closeNow,
+      scheduleClose,
+    }),
+    [open, trigger, layer, anchorPoint, setTriggerRef, openNow, openAt, closeNow, scheduleClose],
   );
 
   return (
@@ -268,6 +357,7 @@ export function HoverCardTrigger({
 }): ReactNode {
   const ctx = useContext(HoverCardContext);
   if (!ctx) return children;
+  const hoverEnabled = ctx.trigger === "hover";
   return (
     <View
       ref={ctx.setTriggerRef}
@@ -275,8 +365,8 @@ export function HoverCardTrigger({
       accessibilityRole={focusable ? "button" : undefined}
       accessibilityLabel={accessibilityLabel}
       collapsable={false}
-      onPointerEnter={ctx.openNow}
-      onPointerLeave={ctx.scheduleClose}
+      onPointerEnter={hoverEnabled ? ctx.openNow : undefined}
+      onPointerLeave={hoverEnabled ? ctx.scheduleClose : undefined}
     >
       {children}
     </View>
@@ -303,6 +393,7 @@ export function HoverCardContent(props: HoverCardContentProps): ReactElement | n
     <HoverCardSurface
       {...props}
       layer={ctx.layer}
+      anchorPoint={ctx.anchorPoint}
       triggerRef={ctx.triggerRef}
       contentRef={ctx.contentRef}
     />
@@ -311,6 +402,7 @@ export function HoverCardContent(props: HoverCardContentProps): ReactElement | n
 
 function HoverCardSurface({
   layer,
+  anchorPoint,
   triggerRef,
   contentRef,
   placement,
@@ -323,6 +415,7 @@ function HoverCardSurface({
   children,
 }: HoverCardContentProps & {
   layer: number;
+  anchorPoint: { x: number; y: number } | null;
   triggerRef: RefObject<View | null>;
   contentRef: RefObject<View | null>;
 }): ReactElement {
@@ -332,6 +425,10 @@ function HoverCardSurface({
   const [position, setPosition] = useState<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
+    if (anchorPoint) {
+      setTriggerRect({ x: anchorPoint.x, y: anchorPoint.y, width: 1, height: 1 });
+      return;
+    }
     if (!triggerRef.current) return;
     let cancelled = false;
     void measureElement(triggerRef.current).then((rect) => {
@@ -341,7 +438,7 @@ function HoverCardSurface({
     return () => {
       cancelled = true;
     };
-  }, [triggerRef]);
+  }, [anchorPoint, triggerRef]);
 
   useEffect(() => {
     if (!triggerRect || !contentSize) return;

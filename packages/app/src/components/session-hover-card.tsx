@@ -1,12 +1,17 @@
 import { SessionColorDots, useSessionTitleStyle } from "@/home-overview/session-colors";
 import { useCallback, useEffect, useRef, useState, type PropsWithChildren } from "react";
 import { Pressable, Text, View, type GestureResponderEvent } from "react-native";
-import { Folder, Globe, Mail, MailOpen, X } from "lucide-react-native";
+import { Folder, Globe, Mail, MailOpen, Star, StarOff, X } from "lucide-react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
 import { useSessionStore } from "@/stores/session-store";
 import { Button } from "@/components/ui/button";
-import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
+import {
+  HoverCard,
+  HoverCardContent,
+  HoverCardTrigger,
+  useHoverCardClose,
+} from "@/components/ui/hover-card";
 import { EditingTextInput, type EditingTextInputHandle } from "@/components/ui/text-input";
 import { isWeb } from "@/constants/platform";
 
@@ -19,10 +24,13 @@ interface SessionHoverCardProps {
   cwd?: string;
   lastActivityAt?: Date;
   disabled?: boolean;
+  trigger?: "hover" | "contextMenu";
   /** Inline rename: double-click the name and press Enter to save. */
   onRename?: (value: string) => Promise<void> | void;
   isUnread?: boolean;
   onToggleUnread?: () => void;
+  isFavorite?: boolean;
+  onToggleFavorite?: () => void;
   onRemove?: () => void;
   removeLabel?: string;
 }
@@ -30,10 +38,11 @@ interface SessionHoverCardProps {
 export function SessionHoverCard({
   children,
   disabled,
+  trigger = "hover",
   ...details
 }: PropsWithChildren<SessionHoverCardProps>) {
   return (
-    <HoverCard disabled={disabled}>
+    <HoverCard disabled={disabled} trigger={trigger}>
       <HoverCardTrigger>{children}</HoverCardTrigger>
       <HoverCardContent
         placement="right"
@@ -187,6 +196,8 @@ function SessionHoverDetails({
   onRename,
   isUnread = false,
   onToggleUnread,
+  isFavorite = false,
+  onToggleFavorite,
   onRemove,
   removeLabel,
 }: SessionHoverCardProps) {
@@ -233,6 +244,8 @@ function SessionHoverDetails({
       <SessionHoverActions
         isUnread={isUnread}
         onToggleUnread={onToggleUnread}
+        isFavorite={isFavorite}
+        onToggleFavorite={onToggleFavorite}
         onRemove={onRemove}
         removeLabel={removeLabel}
       />
@@ -243,17 +256,27 @@ function SessionHoverDetails({
 function SessionHoverActions({
   isUnread,
   onToggleUnread,
+  isFavorite,
+  onToggleFavorite,
   onRemove,
   removeLabel,
 }: {
   isUnread: boolean;
   onToggleUnread?: () => void;
+  isFavorite: boolean;
+  onToggleFavorite?: () => void;
   onRemove?: () => void;
   removeLabel?: string;
 }) {
   const { t } = useTranslation();
-  if (!onToggleUnread && !onRemove) return null;
+  const closeCard = useHoverCardClose();
+  const handleRemove = useCallback(() => {
+    onRemove?.();
+    closeCard?.();
+  }, [closeCard, onRemove]);
+  if (!onToggleUnread && !onToggleFavorite && !onRemove) return null;
   const unreadLabel = t(isUnread ? "homeOverview.markRead" : "homeOverview.markUnread");
+  const favoriteLabel = t(isFavorite ? "homeOverview.removeFavorite" : "homeOverview.addFavorite");
   return (
     <View style={styles.cardActions} testID="sidebar-session-hover-actions">
       {onToggleUnread ? (
@@ -270,18 +293,32 @@ function SessionHoverActions({
       ) : (
         <View />
       )}
-      {onRemove ? (
-        <Button
-          size="xs"
-          variant="ghost"
-          leftIcon={X}
-          onPress={onRemove}
-          accessibilityLabel={removeLabel}
-          testID="sidebar-session-hover-remove"
-        >
-          {removeLabel}
-        </Button>
-      ) : null}
+      <View style={styles.cardTrailingActions}>
+        {onToggleFavorite ? (
+          <Button
+            size="xs"
+            variant={isFavorite ? "secondary" : "ghost"}
+            leftIcon={isFavorite ? StarOff : Star}
+            onPress={onToggleFavorite}
+            accessibilityLabel={favoriteLabel}
+            testID="sidebar-session-hover-favorite"
+          >
+            {favoriteLabel}
+          </Button>
+        ) : null}
+        {onRemove ? (
+          <Button
+            size="xs"
+            variant="ghost"
+            leftIcon={X}
+            onPress={handleRemove}
+            accessibilityLabel={removeLabel}
+            testID="sidebar-session-hover-remove"
+          >
+            {removeLabel}
+          </Button>
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -330,6 +367,7 @@ const styles = StyleSheet.create((theme) => ({
   cardText: { flex: 1, minWidth: 0, color: theme.colors.foreground, fontSize: theme.fontSize.base },
   cardActions: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "space-between",
     gap: theme.spacing[2],
@@ -337,5 +375,10 @@ const styles = StyleSheet.create((theme) => ({
     paddingTop: theme.spacing[2],
     borderTopWidth: 1,
     borderTopColor: theme.colors.border,
+  },
+  cardTrailingActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: theme.spacing[1],
   },
 }));

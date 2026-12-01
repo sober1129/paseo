@@ -12,10 +12,14 @@ import type { HomeSession } from "./model";
 const mocks = vi.hoisted(() => ({
   updateAgent: vi.fn(),
   clearAgentAttention: vi.fn().mockResolvedValue(undefined),
+  saveFavorite: vi.fn().mockResolvedValue(undefined),
   modal: null as AdaptiveRenameModalProps | null,
+  hoverCardTrigger: undefined as "hover" | "contextMenu" | undefined,
   hoverCardOnRename: undefined as ((value: string) => Promise<void>) | undefined,
   hoverCardOnRemove: undefined as (() => void) | undefined,
   hoverCardOnToggleUnread: undefined as (() => void) | undefined,
+  hoverCardIsFavorite: undefined as boolean | undefined,
+  hoverCardOnToggleFavorite: undefined as (() => void) | undefined,
 }));
 vi.mock("@/runtime/host-runtime", () => ({
   useHostRuntimeClient: () => ({
@@ -32,24 +36,39 @@ vi.mock("@/components/rename-modal", () => ({
 vi.mock("@/components/session-hover-card", () => ({
   SessionHoverCard: ({
     children,
+    trigger,
     onRename,
     onToggleUnread,
+    isFavorite,
+    onToggleFavorite,
     onRemove,
   }: {
     children: React.ReactNode;
+    trigger?: "hover" | "contextMenu";
     onRename?: (value: string) => Promise<void>;
     onToggleUnread?: () => void;
+    isFavorite?: boolean;
+    onToggleFavorite?: () => void;
     onRemove?: () => void;
   }) => {
+    mocks.hoverCardTrigger = trigger;
     mocks.hoverCardOnRename = onRename;
     mocks.hoverCardOnToggleUnread = onToggleUnread;
+    mocks.hoverCardIsFavorite = isFavorite;
+    mocks.hoverCardOnToggleFavorite = onToggleFavorite;
     mocks.hoverCardOnRemove = onRemove;
     return children;
   },
 }));
 vi.mock("./favorites", () => ({
   FavoriteButton: () => null,
-  useFavorites: { getState: () => ({ refresh: vi.fn() }) },
+  useFavorites: {
+    getState: () => ({
+      refresh: vi.fn(),
+      document: { revision: 0, entries: [] },
+      save: mocks.saveFavorite,
+    }),
+  },
 }));
 vi.mock("@/components/resize-handle", () => ({ ResizeHandle: () => null }));
 vi.mock("@/components/ui/tooltip", () => {
@@ -138,7 +157,15 @@ it("opens rename on double click in both recent and favorites and saves to the c
     expect(mocks.updateAgent).toHaveBeenCalledWith("agent-1", { name: "New title" });
     act(() => mocks.modal!.onClose());
     expect(mocks.modal?.visible).toBe(false);
-    // Desktop: the row carries no inline actions; they live in the hover card.
+    // Desktop: the row opens the action card on right-click and exposes favorite toggle in recent.
+    expect(mocks.hoverCardTrigger).toBe("contextMenu");
+    expect(mocks.hoverCardIsFavorite).toBe(true);
+    expect(mocks.hoverCardOnToggleFavorite).toBeTypeOf("function");
+    act(() => mocks.hoverCardOnToggleFavorite?.());
+    expect(mocks.saveFavorite).toHaveBeenCalledWith(
+      expect.objectContaining({ serverId: "host-190", agentId: "agent-1", title: "Original" }),
+      true,
+    );
     expect(
       container.querySelector('[data-testid="sidebar-active-rename-host-190-agent-1"]'),
     ).toBeNull();
@@ -171,6 +198,8 @@ it("opens rename on double click in both recent and favorites and saves to the c
         .querySelector('[data-testid="sidebar-tab-favorites"]')!
         .dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true })),
     );
+    expect(mocks.hoverCardTrigger).toBe("contextMenu");
+    expect(mocks.hoverCardOnToggleFavorite).toBeUndefined();
     act(() =>
       row().dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true, detail: 2 })),
     );

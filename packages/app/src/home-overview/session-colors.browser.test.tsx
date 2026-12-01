@@ -33,7 +33,12 @@ vi.mock("./favorites", () => ({
 }));
 vi.mock("@/components/ui/hover-card", () => {
   const Content = ({ children }: { children: React.ReactNode }) => <div>{children}</div>;
-  return { HoverCard: Content, HoverCardTrigger: Content, HoverCardContent: Content };
+  return {
+    HoverCard: Content,
+    HoverCardTrigger: Content,
+    HoverCardContent: Content,
+    useHoverCardClose: () => undefined,
+  };
 });
 
 it("colors recent, favorites, workspace and hover titles together; dots have no visible labels; default resets", async () => {
