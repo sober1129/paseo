@@ -4741,3 +4741,113 @@ describe("HostRuntimeStore initial connection hint bootstrap", () => {
     expect(store.getHosts()).toHaveLength(0);
   });
 });
+
+describe("HostRuntimeStore local favorites fallback", () => {
+  it("persists favorites locally when shared host settings are not connected", async () => {
+    const storage = createMemoryHostRuntimeStorage();
+    const store = createAppearanceStore(storage, null as never);
+
+    expect(await store.requestSharedFavorites()).toEqual({ revision: 0, entries: [] });
+
+    const added = await store.requestSharedFavorites({
+      favorite: {
+        serverId: "srv_dev",
+        agentId: "agent-1",
+        title: "First session",
+        hostLabel: "Dev Box",
+        addedAt: 1000,
+      },
+      remove: false,
+    });
+    expect(added).toEqual({
+      revision: 1,
+      entries: [
+        {
+          serverId: "srv_dev",
+          agentId: "agent-1",
+          title: "First session",
+          hostLabel: "Dev Box",
+          addedAt: 1000,
+        },
+      ],
+    });
+
+    // Updating preserves original addedAt and avoids duplicate entries
+    const updated = await store.requestSharedFavorites({
+      favorite: {
+        serverId: "srv_dev",
+        agentId: "agent-1",
+        title: "Renamed session",
+        hostLabel: "Dev Box",
+        addedAt: 2000,
+      },
+      remove: false,
+    });
+    expect(updated).toEqual({
+      revision: 2,
+      entries: [
+        {
+          serverId: "srv_dev",
+          agentId: "agent-1",
+          title: "Renamed session",
+          hostLabel: "Dev Box",
+          addedAt: 1000,
+        },
+      ],
+    });
+
+    // Reloading from a fresh store instance restores persisted favorites
+    const reloaded = createAppearanceStore(storage, null as never);
+    expect(await reloaded.requestSharedFavorites()).toEqual(updated);
+
+    // Removing deletes the favorite and increments revision
+    const removed = await reloaded.requestSharedFavorites({
+      favorite: {
+        serverId: "srv_dev",
+        agentId: "agent-1",
+        title: "Renamed session",
+        hostLabel: "Dev Box",
+        addedAt: 1000,
+      },
+      remove: true,
+    });
+    expect(removed).toEqual({ revision: 3, entries: [] });
+  });
+
+  it("ignores malformed local favorites cache", async () => {
+    const storage = createMemoryHostRuntimeStorage();
+    await storage.setItem("@paseo:local-favorites", "{not-valid-json");
+    const store = createAppearanceStore(storage, null as never);
+
+    expect(await store.requestSharedFavorites()).toEqual({ revision: 0, entries: [] });
+  });
+
+  it("delegates favorites to shared settings client when connected", async () => {
+    const storage = createMemoryHostRuntimeStorage();
+    const token = "a".repeat(32);
+    const sharedFavorites = vi.fn(async () => ({
+      revision: 4,
+      entries: [
+        {
+          serverId: "srv_dev",
+          agentId: "agent-shared",
+          title: "Shared session",
+          hostLabel: "Dev Box",
+          addedAt: 500,
+        },
+      ],
+    }));
+    const store = createAppearanceStore(storage, {
+      discover: async () => true,
+      read: async () => ({ revision: 1, hosts: {} }),
+      patch: async () => ({ revision: 1, hosts: {} }),
+      favorites: sharedFavorites,
+    });
+    await store.connectSharedHostSettings(token);
+
+    const doc = await store.requestSharedFavorites();
+    expect(sharedFavorites).toHaveBeenCalledWith(token, undefined);
+    expect(doc.revision).toBe(4);
+    expect(doc.entries).toHaveLength(1);
+  });
+});

@@ -17,6 +17,7 @@ export function SharedHostSettingsBootstrap() {
   const state = useSharedHostSettingsState();
   useEffect(() => {
     if (!loaded) return;
+    void useFavorites.getState().refresh();
     void useSessionColors.getState().refresh();
   }, [loaded]);
   useEffect(() => {
